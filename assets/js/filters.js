@@ -19,10 +19,8 @@ export function parseHash(hash) {
     try { id = decodeURIComponent(path.slice(5)); } catch { id = path.slice(5); }
     return { view: 'detail', id, filters: {} };
   }
-  let view = 'overview';
-  if (path === '/list') view = 'list';
-  else if (path === '/map') view = 'map';
-  else if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
+  const view = 'overview';
+  if (path !== '' && path !== '/' && path !== '/list' && path !== '/map') return { view: 'overview', id: null, filters: {} };
 
   const p = new URLSearchParams(query);
   const filters = {};
@@ -47,7 +45,7 @@ export function buildHash(view, filters = {}, id = null) {
     if (k === 'range' && v === 'all') continue;
     p.set(k, v);
   }
-  const path = view === 'list' ? '/list' : view === 'map' ? '/map' : '/';
+  const path = '/';
   const qs = p.toString();
   return '#' + path + (qs ? '?' + qs : '');
 }

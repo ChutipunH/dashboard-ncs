@@ -12,34 +12,37 @@ const ids = (rs) => rs.map((r) => r.id);
 
 test('hash round-trip with Thai', () => {
   const f = { khet: 'กฟฟ.สวรรคโลก', group: 'pending', range: 'quarter', q: 'แม่ & กุ' };
-  assert.deepEqual(parseHash(buildHash('list', f)), { view: 'list', id: null, filters: f });
+  assert.deepEqual(parseHash(buildHash('overview', f)), { view: 'overview', id: null, filters: f });
 });
 
 test('hash round-trip with special characters', () => {
   const f = { khet: 'a&b=c?d#e f', pea: 'x y&z', q: ' a=b&c?#d ' };
-  const h = buildHash('map', f);
+  const h = buildHash('overview', f);
   assert.ok(!h.slice(1).includes('#'));
-  assert.deepEqual(parseHash(h), { view: 'map', id: null, filters: f });
+  assert.deepEqual(parseHash(h), { view: 'overview', id: null, filters: f });
 });
 
 test('buildHash forms and ordering', () => {
   assert.equal(buildHash('overview'), '#/');
-  assert.equal(buildHash('list'), '#/list');
+  assert.equal(buildHash('list'), '#/');
+  assert.ok(buildHash('list', { khet: 'กฟต.2' }).startsWith('#/?'));
   assert.equal(buildHash('overview', { khet: 'x' }), '#/?khet=x');
   assert.equal(buildHash('detail', { khet: 'x' }, 'a b/1'), '#/job/' + encodeURIComponent('a b/1'));
-  assert.equal(buildHash('list', { q: 'z', to: '2026-02-01', from: '2026-01-01', range: 'custom', group: 'done' }),
-    '#/list?group=done&range=custom&from=2026-01-01&to=2026-02-01&q=z');
-  assert.equal(buildHash('list', { range: 'all', khet: '', pea: undefined }), '#/list');
+  assert.equal(buildHash('overview', { q: 'z', to: '2026-02-01', from: '2026-01-01', range: 'custom', group: 'done' }),
+    '#/?group=done&range=custom&from=2026-01-01&to=2026-02-01&q=z');
+  assert.equal(buildHash('overview', { range: 'all', khet: '', pea: undefined }), '#/');
 });
 
 test('parseHash', () => {
   assert.deepEqual(parseHash('#/job/2299-2'), { view: 'detail', id: '2299-2', filters: {} });
   assert.deepEqual(parseHash('#/job/' + encodeURIComponent('a b/ก')), { view: 'detail', id: 'a b/ก', filters: {} });
-  assert.deepEqual(parseHash('/list?group=done'), { view: 'list', id: null, filters: { group: 'done' } });
+  assert.deepEqual(parseHash('/list?group=done'), { view: 'overview', id: null, filters: { group: 'done' } });
+  assert.deepEqual(parseHash('#/list?khet=กฟต.2'), { view: 'overview', id: null, filters: { khet: 'กฟต.2' } });
+  assert.deepEqual(parseHash('#/map?year=2026'), { view: 'overview', id: null, filters: { year: '2026' } });
   for (const h of ['', '#', '#/', '#/zzz', undefined]) assert.equal(parseHash(h).view, 'overview');
   assert.deepEqual(parseHash('#/?khet=x'), { view: 'overview', id: null, filters: { khet: 'x' } });
   assert.deepEqual(parseHash('#/list?group=bogus&range=nope&foo=1&khet=k'),
-    { view: 'list', id: null, filters: { khet: 'k' } });
+    { view: 'overview', id: null, filters: { khet: 'k' } });
 });
 
 test('rangeBounds', () => {
@@ -120,7 +123,7 @@ test('yearOptions', () => {
 test('year hash', () => {
   assert.equal(buildHash('overview', { year: '2026' }), '#/?year=2026');
   const f = { khet: 'กฟต.2', year: '2026' };
-  assert.deepEqual(parseHash(buildHash('list', f)), { view: 'list', id: null, filters: f });
+  assert.deepEqual(parseHash(buildHash('list', f)), { view: 'overview', id: null, filters: f });
   assert.deepEqual(parseHash('#/?year=abc').filters, {});
   assert.deepEqual(parseHash('#/?year=20261').filters, {});
 });

@@ -20,11 +20,11 @@ test('yearchips: label, ทั้งหมด and Buddhist-era years', () => {
 });
 
 test('yearchips: year=2026 marks 2569 on, hrefs keep khet and target the view', () => {
-  const o = yc('#/?year=2026&khet=' + encodeURIComponent('กฟฟ.สวรรคโลก'), 'map');
+  const o = yc('#/?year=2026&khet=' + encodeURIComponent('กฟฟ.สวรรคโลก'), 'overview');
   assert.match(o, /class="chip on"[^>]*aria-current="true"[^>]*>2569</);
   assert.doesNotMatch(o, /class="chip on"[^>]*>2568</);
-  assert.match(o, /href="#\/map\?[^"]*year=2025"[^>]*>2568</);
-  assert.match(o, /href="#\/map\?[^"]*khet=[^"]*"[^>]*>ทั้งหมด</);
+  assert.match(o, /href="#\/\?[^"]*year=2025"[^>]*>2568</);
+  assert.match(o, /href="#\/\?[^"]*khet=[^"]*"[^>]*>ทั้งหมด</);
   assert.doesNotMatch(o.match(/<a[^>]*>ทั้งหมด</)[0], /year=/);
 });
 

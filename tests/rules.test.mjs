@@ -116,3 +116,10 @@ test('khetGroups empty', () => {
   assert.equal(g.length, 4);
   assert.ok(g.every((x) => x.cols.every((c) => c.count === 0 && c.pending === 0)));
 });
+
+import { hasRef } from '../assets/js/rules.js';
+test('hasRef', () => {
+  assert.equal(hasRef({ ref: 'CJ-LAWP-1-LT-2 ครั้งที่ 1' }), true);
+  assert.equal(hasRef({ ref: 'E-Mail ครั้งที่3' }), true);
+  for (const ref of ['รอหนังสือ', ' รอหนังสือ ', '', '  ', null, undefined]) assert.equal(hasRef({ ref }), false, String(ref));
+});

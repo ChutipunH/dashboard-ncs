@@ -8,6 +8,11 @@ export const GROUP_LABEL = {
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
 const NO_KHET = 'ไม่ระบุเขต';
 
+export function hasRef(row) {
+  const r = typeof row?.ref === 'string' ? row.ref.trim() : '';
+  return r !== '' && !r.includes('รอหนังสือ');
+}
+
 export function statusGroup(status) {
   const s = String(status ?? '').trim();
   if (s.startsWith('ชำระครบทุกรายการ')) return 'done';

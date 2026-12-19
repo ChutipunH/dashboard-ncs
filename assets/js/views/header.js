@@ -1,8 +1,7 @@
-// Page header (NCS logo, title, updated time) and bottom tabs.
+// Page header (NCS logo, title, updated time) .
 // Pure templates so they can be unit-tested in node; main.js owns the DOM.
-import { buildHash } from '../filters.js';
 import { thaiDateTime } from '../format.js';
-import { html, raw } from '../html.js';
+import { html } from '../html.js';
 import { isStale } from '../data.js';
 
 export const APP_TITLE = 'NCS Dashboard';
@@ -18,14 +17,4 @@ export function headerTpl(route, ctx) {
       : html`<span class="live ok" role="status"><i></i>ออนไลน์</span>`;
   }
   return html`<div class="brand"><img src="assets/img/logo-mark.png" alt="" width="62" height="50"><div><h1>${APP_TITLE}</h1><small>${sub}${live}</small></div></div>`;
-}
-
-export function tabsTpl(route) {
-  const f = {};
-  if (route.filters?.khet) f.khet = route.filters.khet;
-  if (route.filters?.year) f.year = route.filters.year;
-  const active = route.view === 'detail' ? 'list' : route.view;
-  const tab = (view, icon, label) =>
-    html`<a href="${buildHash(view, f)}" class="${active === view ? 'on' : ''}"${raw(active === view ? ' aria-current="page"' : '')}><b>${icon}</b>${label}</a>`;
-  return html`${tab('overview', '◎', 'ภาพรวม')}${tab('list', '☰', 'รายการงาน')}${tab('map', '⌖', 'แผนที่')}`;
 }

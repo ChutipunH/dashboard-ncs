@@ -22,7 +22,7 @@ export function render(state, route) {
   const row = state.rows.find((r) => r.id === route?.id);
   if (!row) {
     return html`<div class="card ls-empty span-all"><b>ไม่พบงานนี้</b>
-  <a class="btn ls-clear" href="${buildHash('list', {})}">กลับไปรายการงาน</a></div>`;
+  <a class="btn ls-clear" href="${buildHash('overview', {})}">กลับหน้าแรก</a></div>`;
   }
   const g = statusGroup(row.status);
   const hasCoords = row.lat != null && row.lng != null;
@@ -69,7 +69,7 @@ ${hasCoords ? html`<a class="btn dt-map" target="_blank" rel="noopener" href="ht
 
 export function mount(root) {
   root.querySelector('.dt-back')?.addEventListener('click', () => {
-    if (history.length <= 1) location.hash = buildHash('list', {});
+    if (history.length <= 1) location.hash = buildHash('overview', {});
     else history.back();
   });
 }

@@ -48,7 +48,7 @@ select.chip option{color:#111;background:#fff}
 .mini{padding:9px 8px;text-align:center}
 @supports not (backdrop-filter: blur(1px)){
   @supports not (-webkit-backdrop-filter: blur(1px)){
-    .card,.mini,.tabbar{background:var(--card-fallback)}
+    .card,.mini{background:var(--card-fallback)}
   }
 }
 .lbl{font-size:11px;opacity:.8}
@@ -60,15 +60,7 @@ select.chip option{color:#111;background:#fff}
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);animation:shimmer 1.4s infinite}
 @keyframes shimmer{to{transform:translateX(100%)}}
 
-.tabbar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:480px;margin:0 auto;
-  height:54px;border-radius:18px;z-index:10;display:flex;justify-content:space-around;align-items:center;
-  background:rgba(6,18,22,.62);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:11px}
-.tabbar a{flex:1;text-align:center;color:#fff;text-decoration:none;opacity:.6;padding:6px 0}
-.tabbar a.on{opacity:1;color:var(--accent)}
-.tabbar b{display:block;font-size:16px;font-weight:500}
-
 @media (min-width:900px){
-  .shell{padding-bottom:110px}
   #app{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}
   #app>.span-all{grid-column:1/-1}
 }

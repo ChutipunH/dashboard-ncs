@@ -1,17 +1,14 @@
 import { normalizeRows, todayBangkok } from './data.js';
 import { parseHash } from './filters.js';
 import { html } from './html.js';
-import { headerTpl, tabsTpl } from './views/header.js';
+import { hasRef } from './rules.js';
+import { headerTpl } from './views/header.js';
 import overview from './views/overview.js';
-import list from './views/list.js';
 import detail from './views/detail.js';
-import map from './views/map.js';
 
 const views = {
   overview,
-  list,
   detail,
-  map,
 };
 
 export const state = { rows: [], generatedAt: '', today: '' };
@@ -27,7 +24,7 @@ async function load() {
     const res = await fetch(`data/data.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    state.rows = normalizeRows(data.rows);
+    state.rows = normalizeRows(data.rows).filter(hasRef);
     state.generatedAt = data.generated_at;
     state.today = todayBangkok(Date.now());
     status = 'ready';
@@ -45,7 +42,6 @@ function renderHeader() {
 export function render() {
   const route = parseHash(location.hash);
   renderHeader();
-  $('tabbar').innerHTML = tabsTpl(route);
   const app = $('app');
 
   if (currentView?.unmount) currentView.unmount();
