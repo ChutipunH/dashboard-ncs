@@ -310,6 +310,11 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .kh-lbl.dim{opacity:.35!important}
 .kh-lbl.mea{color:#9aa3c7;font-weight:500;font-size:10px}
 @media (max-width:560px){.kh-lbl{font-size:10px}}
+.pv-lbl{display:none;background:none;border:0;box-shadow:none;color:#dfe6ff;font:500 11px 'IBM Plex Sans Thai',sans-serif;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.95);padding:0;white-space:nowrap}
+.pv-lbl:before{display:none}
+.th-zoomed .pv-lbl{display:block}
+.th-zoomed .kh-lbl{display:none}
+.pv-lbl.dim{opacity:.4!important}
 
 /* ===== monthly growth ===== */
 .ov-growth{grid-column:1/-1}

@@ -59,11 +59,17 @@ export function khetFill(code, focused) {
   return focused === code ? 0.16 : 0.035;
 }
 
-// เส้นแบ่งจังหวัด: จางตอนดูทั้งประเทศ ชัดขึ้นเมื่อซูมเข้าไปดูเขต
-export function provLineStyle(zoom) {
-  if (zoom >= 8) return { opacity: 0.55, weight: 1.2 };
-  if (zoom >= 6.5) return { opacity: 0.4, weight: 1 };
+// เส้นแบ่งจังหวัด: จางตอนดูทั้งประเทศ ชัดขึ้นเมื่อซูมเข้าไป (นับจากระดับซูมตอนเห็นทั้งประเทศ ซึ่งต่างกันตามขนาดจอ)
+export function provLineStyle(zoom, homeZoom) {
+  const d = zoom - homeZoom;
+  if (d >= 2.5) return { opacity: 0.55, weight: 1.2 };
+  if (d >= 1) return { opacity: 0.4, weight: 1 };
   return { opacity: 0.22, weight: 0.8 };
+}
+
+// ชื่อจังหวัดขึ้นเมื่อซูมเข้าจากมุมมองทั้งประเทศตั้งแต่ 1 ระดับ (ตอนนั้นชื่อเขตซ่อน)
+export function showProvLabels(zoom, homeZoom) {
+  return zoom - homeZoom >= 1;
 }
 
 // R14: a container resize may only reset the view while the user has not moved it and no khet is focused.
@@ -89,7 +95,8 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
   };
   let focused = false;
   let home = null;
-  const snap = () => { home = { zoom: map.getZoom(), center: map.getCenter() }; };
+  let onZoom = () => {};
+  const snap = () => { home = { zoom: map.getZoom(), center: map.getCenter() }; onZoom(); };
   fit();
 
   let clip = () => {};
@@ -108,6 +115,7 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
   }
 
   const khetLayers = [];
+  const provLabels = [];
   let selected = null;
   const hits = [];
   if (khets) {
@@ -133,8 +141,18 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
       L.polygon(khets.mea.rings, { pane: 'khet', fillColor: '#9aa3c7', fillOpacity: 0.22, stroke: false, interactive: false }).addTo(map);
       L.tooltip({ permanent: true, direction: 'right', offset: [14, 0], className: 'kh-lbl mea', interactive: false }).setLatLng([13.75, 100.6]).setContent(esc('การไฟฟ้านครหลวง')).addTo(map);
     }
-    const prov = L.polyline(khets.provLines, { pane: 'khet', color: '#dfe6ff', interactive: false, ...provLineStyle(map.getZoom()) }).addTo(map);
-    map.on('zoomend', () => prov.setStyle(provLineStyle(map.getZoom())));
+    const prov = L.polyline(khets.provLines, { pane: 'khet', color: '#dfe6ff', interactive: false }).addTo(map);
+    for (const p of khets.provs ?? []) {
+      const t = L.tooltip({ permanent: true, direction: 'center', className: 'pv-lbl', interactive: false }).setLatLng(p.at).setContent(esc(p.name)).addTo(map);
+      provLabels.push({ khet: p.khet, t });
+    }
+    onZoom = () => {
+      const hz = home?.zoom ?? map.getZoom();
+      prov.setStyle(provLineStyle(map.getZoom(), hz));
+      el.classList.toggle('th-zoomed', showProvLabels(map.getZoom(), hz));
+    };
+    map.on('zoomend', () => onZoom());
+    onZoom();
     L.polyline(khets.dividers, { pane: 'khet', color: '#82ece4', opacity: 0.6, weight: 1.6, interactive: false }).addTo(map);
   }
 
@@ -145,6 +163,7 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
       poly.setStyle({ fillOpacity: khetFill(code, khet) });
       lbl.getElement()?.classList.toggle('dim', !!khet && code !== khet);
     }
+    for (const { khet: k, t } of provLabels) t.getElement()?.classList.toggle('dim', !!khet && k !== khet);
   }
 
   const markers = [];
@@ -187,7 +206,7 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
     }
     if (khet && sel.length) {
       focused = true;
-      map.flyToBounds(sel, { padding: [50, 50], maxZoom: 11, duration: 0.9 });
+      map.flyToBounds(sel, { padding: [50, 50], maxZoom: 9.5, duration: 0.9 });
     } else {
       map.once('moveend', snap);
       map.flyToBounds(TH_BOUNDS, { padding: [4, 4], duration: 0.9 });
