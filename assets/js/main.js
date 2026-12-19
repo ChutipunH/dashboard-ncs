@@ -5,16 +5,13 @@ import { html, raw } from './html.js';
 import overview from './views/overview.js';
 import list from './views/list.js';
 import detail from './views/detail.js';
+import map from './views/map.js';
 
-// Placeholder views (Tasks 8-10 replace each with an import from ./views/*.js).
-const placeholder = (name) => ({
-  render: () => html`<div class="card span-all"><b>${name}</b><div class="lbl">กำลังพัฒนา</div></div>`,
-});
 const views = {
   overview,
   list,
   detail,
-  map: placeholder('แผนที่'),
+  map,
 };
 
 export const state = { rows: [], generatedAt: '', today: '' };

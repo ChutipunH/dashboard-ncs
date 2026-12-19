@@ -1,16 +1,11 @@
-import { html, raw } from '../html.js';
+import { html } from '../html.js';
 import { baht } from '../format.js';
-import { buildHash, applyFilters, sortDefault, filterOptions } from '../filters.js';
+import { buildHash, applyFilters, sortDefault } from '../filters.js';
+import { chipsTpl, readFilters, wireChips } from './chips.js';
 import { GROUP_LABEL, statusGroup, dueInfo } from '../rules.js';
-
-const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
-const RANGES = [['all', 'ทั้งหมด'], ['year', 'ปีนี้'], ['quarter', 'ไตรมาสนี้'], ['month', 'เดือนนี้'], ['custom', 'กำหนดเอง']];
 
 let timer = null;
 let refocus = false;
-
-const opt = (value, label, current) =>
-  html`<option value="${value}" ${raw(value === current ? 'selected' : '')}>${label}</option>`;
 
 function dueTag(row, today) {
   const { kind, days } = dueInfo(row, today);
@@ -22,31 +17,11 @@ function dueTag(row, today) {
 export function render(state, route) {
   const f = route?.filters ?? {};
   const today = state.today;
-  const opts = filterOptions(state.rows);
   const items = sortDefault(applyFilters(state.rows, f, today), today);
-  const range = f.range || 'all';
 
   return html`<div class="ls-page">
 <section class="card ls-filters">
-  <div class="ls-chips">
-    <select class="chip" data-f="khet" aria-label="เขต">
-      ${opt('', 'ทุกเขต', f.khet || '')}${opts.khet.map((k) => opt(k, k, f.khet || ''))}
-    </select>
-    <select class="chip" data-f="group" aria-label="สถานะ">
-      ${opt('', 'ทุกสถานะ', f.group || '')}${GROUPS.map((g) => opt(g, GROUP_LABEL[g], f.group || ''))}
-    </select>
-    <select class="chip" data-f="pea" aria-label="ผู้รับผิดชอบ">
-      ${opt('', 'ทุกผู้รับผิดชอบ', f.pea || '')}${opts.pea.map((p) => opt(p, p, f.pea || ''))}
-    </select>
-    <select class="chip" data-f="range" aria-label="ช่วงเวลา">
-      ${RANGES.map(([v, l]) => opt(v, l, range))}
-    </select>
-  </div>
-  ${range === 'custom' ? html`<div class="ls-dates">
-    <input class="chip" type="date" data-f="from" aria-label="ตั้งแต่" value="${f.from || ''}">
-    <span class="lbl">ถึง</span>
-    <input class="chip" type="date" data-f="to" aria-label="ถึงวันที่" value="${f.to || ''}">
-  </div>` : ''}
+  ${chipsTpl(state.rows, f)}
   <input class="ls-search" type="search" data-f="q" placeholder="ค้นหาชื่อสาขาหรือรหัสสาขา" aria-label="ค้นหา" value="${f.q || ''}">
 </section>
 <div class="lbl ls-count">${items.length} งาน</div>
@@ -67,14 +42,11 @@ function statusBadge(status) {
 
 export function mount(root) {
   const nav = () => {
-    const f = {};
-    for (const el of root.querySelectorAll('[data-f]')) if (el.value) f[el.dataset.f] = el.value;
-    if (f.range !== 'custom') { delete f.from; delete f.to; }
-    const h = buildHash('list', f);
+    const h = buildHash('list', readFilters(root));
     if (h !== location.hash) location.hash = h;
     else refocus = false;
   };
-  root.querySelectorAll('select[data-f], input[type="date"][data-f]').forEach((el) => el.addEventListener('change', nav));
+  wireChips(root, 'list');
   const q = root.querySelector('input[data-f="q"]');
   if (q) {
     q.addEventListener('input', () => {

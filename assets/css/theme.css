@@ -165,3 +165,24 @@ body{background:var(--bg);color:#fff;font-family:'IBM Plex Sans Thai',system-ui,
   .dt-a{grid-column:2}
   .dt-col>:last-child{margin-bottom:0}
 }
+
+/* ---- map ---- */
+.mp-page{display:flex;flex-direction:column}
+.mp-wrap{padding:6px;overflow:hidden}
+.mp-map{width:100%;height:calc(100dvh - 330px);min-height:320px;border-radius:14px;background:#0b1024;overflow:hidden;z-index:0}
+.mp-missing{margin:2px 4px 0;text-align:center}
+.mp-map .leaflet-control-attribution{background:rgba(20,22,50,.7);color:rgba(255,255,255,.7);font-size:10px}
+.mp-map .leaflet-control-attribution a{color:#b8f3ff}
+.mp-map .leaflet-bar a{background:rgba(20,22,50,.8);color:#fff;border-color:rgba(255,255,255,.2)}
+.mp-popup .leaflet-popup-content-wrapper{background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.08)),#151a2e;
+  color:#fff;border:1px solid rgba(255,255,255,.34);border-radius:14px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.mp-popup .leaflet-popup-tip{background:#151a2e}
+.mp-popup .leaflet-popup-content{margin:10px 12px}
+.mp-popup a.leaflet-popup-close-button{color:#fff}
+.mp-card{display:flex;flex-direction:column;gap:6px;color:#fff;text-decoration:none;min-width:150px}
+.mp-name{font-size:13px}
+.mp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px}
+@media (min-width:900px){
+  .mp-page{grid-column:1/-1}
+  .mp-map{height:calc(100dvh - 260px);min-height:420px}
+}
