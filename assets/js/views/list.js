@@ -31,7 +31,7 @@ ${items.length ? html`<div class="ls-items">${items.map((r) => html`<a class="ca
   <div class="ls-bot"><b>${baht(r.total)}</b>${statusBadge(r.status)}</div>
 </a>`)}</div>`
   : html`<div class="card ls-empty"><b>ไม่พบงาน</b><div class="lbl">ไม่มีงานที่ตรงกับตัวกรอง</div>
-  <a class="btn ls-clear" href="${buildHash('list', {})}">ล้างตัวกรอง</a></div>`}
+  <a class="btn ls-clear" href="${buildHash('list', f.year ? { year: f.year } : {})}">ล้างตัวกรอง</a></div>`}
 </div>`;
 }
 
@@ -40,13 +40,15 @@ function statusBadge(status) {
   return html`<span class="badge st-${g}">${GROUP_LABEL[g]}</span>`;
 }
 
-export function mount(root) {
+export function mount(root, state, route) {
+  const year = route?.filters?.year; // no chip for it on this page: keep it across chip/search changes
+  const keep = year ? { year } : {};
   const nav = () => {
-    const h = buildHash('list', readFilters(root));
+    const h = buildHash('list', { ...keep, ...readFilters(root) });
     if (h !== location.hash) location.hash = h;
     else refocus = false;
   };
-  wireChips(root, 'list');
+  wireChips(root, 'list', keep);
   const q = root.querySelector('input[data-f="q"]');
   if (q) {
     q.addEventListener('input', () => {

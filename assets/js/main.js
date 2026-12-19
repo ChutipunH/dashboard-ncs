@@ -1,7 +1,7 @@
 import { normalizeRows, todayBangkok, isStale } from './data.js';
-import { parseHash, buildHash, filterOptions } from './filters.js';
-import { thaiDateTime } from './format.js';
-import { html, raw } from './html.js';
+import { parseHash, buildHash } from './filters.js';
+import { html } from './html.js';
+import { headerTpl, tabsTpl } from './views/header.js';
 import overview from './views/overview.js';
 import list from './views/list.js';
 import detail from './views/detail.js';
@@ -38,29 +38,9 @@ async function load() {
   render();
 }
 
-function headerTpl(route) {
-  const khets = status === 'ready' ? filterOptions(state.rows).khet : [];
-  const sel = route.filters.khet || '';
-  const sub = status === 'ready' && state.generatedAt ? `อัปเดต ${thaiDateTime(state.generatedAt)}` : '';
-  return html`<div><h1>ติดตามงาน CJ</h1><small>${sub}</small></div>
-    <select class="khet-select" id="khet" aria-label="เลือกเขต">
-      <option value="" ${raw(sel === '' ? 'selected' : '')}>ทุกเขต</option>
-      ${khets.map((k) => html`<option value="${k}" ${raw(k === sel ? 'selected' : '')}>${k}</option>`)}
-    </select>`;
-}
-
-function tabsTpl(route) {
-  const khet = route.filters.khet;
-  const f = khet ? { khet } : {};
-  const active = route.view === 'detail' ? 'list' : route.view;
-  const tab = (view, icon, label) =>
-    html`<a href="${buildHash(view, f)}" class="${active === view ? 'on' : ''}"${raw(active === view ? ' aria-current="page"' : '')}><b>${icon}</b>${label}</a>`;
-  return html`${tab('overview', '◎', 'ภาพรวม')}${tab('list', '☰', 'รายการงาน')}${tab('map', '⌖', 'แผนที่')}`;
-}
-
 export function render() {
   const route = parseHash(location.hash);
-  $('hd').innerHTML = headerTpl(route);
+  $('hd').innerHTML = headerTpl(route, { status, ...state });
   $('tabbar').innerHTML = tabsTpl(route);
   const app = $('app');
   const banner = $('banner');

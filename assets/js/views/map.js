@@ -1,15 +1,9 @@
 import { html } from '../html.js';
-import { baht } from '../format.js';
 import { buildHash, applyFilters } from '../filters.js';
-import { GROUP_LABEL, statusGroup } from '../rules.js';
+import { createThaiMap, loadOutline, popupHtml } from './thmap.js';
 import { chipsTpl, wireChips } from './chips.js';
 
-// Literal colours for Leaflet (mirror --c-* in theme.css).
-const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
-const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-const ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
-const DEFAULT_CENTER = [17.0, 99.8];
-const DEFAULT_ZOOM = 8;
+export { popupHtml };
 
 let map = null;
 
@@ -26,39 +20,26 @@ ${items.length ? html`${missing > 0 ? html`<div class="lbl mp-missing">ไม่
   <div id="map" class="mp-map" role="region" aria-label="แผนที่สาขา"></div>
 </div>`
   : html`<div class="card ls-empty"><b>ไม่พบงาน</b><div class="lbl">ไม่มีงานที่ตรงกับตัวกรอง</div>
-  <a class="btn ls-clear" href="${buildHash('map', {})}">ล้างตัวกรอง</a></div>`}
+  <a class="btn ls-clear" href="${buildHash('map', f.year ? { year: f.year } : {})}">ล้างตัวกรอง</a></div>`}
 </div>`;
 }
 
-export function popupHtml(r) {
-  const g = statusGroup(r.status);
-  return String(html`<a class="mp-card" href="${buildHash('detail', {}, r.id)}">
-  <b class="mp-name">${r.branchName}</b>
-  <span class="mp-row"><span class="badge st-${g}">${GROUP_LABEL[g]}</span><b>${baht(r.total)}</b></span>
-</a>`);
-}
-
-export function mount(root, state, route) {
-  const L = window.L;
+export async function mount(root, state, route) {
   const el = root.querySelector('#map');
   const f = route?.filters ?? {};
-  wireChips(root, 'map', f.q ? { q: f.q } : {});
-  if (!L || !el) return;
-  map = L.map(el, { zoomControl: true }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-  L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 16 }).addTo(map);
-  const pts = [];
-  for (const r of applyFilters(state.rows, f, state.today).filter(hasCoord)) {
-    const color = COLORS[statusGroup(r.status)] ?? COLORS.unknown;
-    L.circleMarker([r.lat, r.lng], { radius: 8, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: 0.9 })
-      .bindPopup(popupHtml(r), { className: 'mp-popup' })
-      .addTo(map);
-    pts.push([r.lat, r.lng]);
-  }
-  if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+  // q has no input on the map page and year has no chip here: both must survive chip changes.
+  const keep = {};
+  if (f.q) keep.q = f.q;
+  if (f.year) keep.year = f.year;
+  wireChips(root, 'map', keep);
+  if (!window.L || !el) return;
+  const rings = await loadOutline();
+  if (!el.isConnected) return; // view was replaced while the outline loaded
+  map = createThaiMap(el, applyFilters(state.rows, f, state.today), { rings });
 }
 
 export function unmount() {
-  if (map) { map.remove(); map = null; }
+  if (map) { map.destroy(); map = null; }
 }
 
 export default { render, mount, unmount };
