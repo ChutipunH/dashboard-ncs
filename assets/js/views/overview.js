@@ -45,7 +45,7 @@ export function render(state, route) {
   const moneySum = money.collected + money.awaiting + money.unbilled;
   const typeSum = types.y1 + types.y2 + types.y3 + types.extra;
 
-  return html`
+  return html`<div class="ov-page"><div class="ov-col ov-left">
 <section class="card ov-rev">
   <div class="lbl">รายได้รวม</div>
   <div class="ov-total">฿${millions(money.total)} ล้าน</div>
@@ -53,35 +53,35 @@ export function render(state, route) {
     <div class="ov-pane">
       <div class="lbl">ตามสถานะเงิน</div>
       ${stackBar(MONEY.map(([k, , c]) => [money[k], c]), moneySum)}
-      ${MONEY.map(([k, label, c]) => html`<div class="ov-line"><span><i class="ov-dot" style="background:${c}"></i>${label}</span><b>฿${baht(money[k])}</b></div>`)}
+      ${MONEY.map(([k, label, c]) => html`<div class="ov-line"><span><i class="ov-dot" style="background:${c}"></i>${label}</span><b>${baht(money[k])}</b></div>`)}
     </div>
     <div class="ov-pane">
       <div class="lbl">ตามประเภทงาน</div>
-      ${TYPES.map(([k, label]) => html`<div class="ov-line"><span>${label}</span><b>฿${baht(types[k])}</b></div>`)}
+      ${TYPES.map(([k, label]) => html`<div class="ov-line"><span>${label}</span><b>${baht(types[k])}</b></div>`)}
     </div>
   </div>
 </section>
-
+${counts.unknown > 0 ? html`<a class="ov-unknown" href="${buildHash('list', { ...kf, group: 'unknown' })}">ไม่ทราบสถานะ ${counts.unknown} สาขา</a>` : ''}
+<section class="card ov-duecard">
+  <h2 class="ov-h">ใกล้ครบกำหนด</h2>
+  ${soon.length
+    ? soon.map((r) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span>${r.branchName}</span>${dueTag(r, today)}</a>`)
+    : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}
+</section>
+</div>
+<div class="ov-col ov-right">
 <section class="ov-status">
   ${['pending', 'collecting', 'done'].map((g) => html`<a class="mini ov-stat" href="${buildHash('list', { ...kf, group: g })}">
     <b style="color:${COLORS[g]}">${counts[g]}</b><span class="lbl">${GROUP_LABEL[g]}</span></a>`)}
 </section>
-${counts.unknown > 0 ? html`<a class="ov-unknown" href="${buildHash('list', { ...kf, group: 'unknown' })}">ไม่ทราบสถานะ ${counts.unknown} สาขา</a>` : ''}
-
-<section class="card">
+<section class="card ov-khetcard">
   <h2 class="ov-h">ปริมาณงานแยกเขต</h2>
   ${khets.map((k) => html`<a class="ov-khet" href="${buildHash('list', { khet: k.khet })}">
     <span class="ov-kname">${k.khet}</span>
     ${stackBar(['pending', 'collecting', 'done', 'unknown'].map((g) => [k[g], COLORS[g]]), k.count)}
     <b>${k.count}</b></a>`)}
 </section>
-
-<section class="card">
-  <h2 class="ov-h">ใกล้ครบกำหนด</h2>
-  ${soon.length
-    ? soon.map((r) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span>${r.branchName}</span>${dueTag(r, today)}</a>`)
-    : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}
-</section>`;
+</div></div>`;
 }
 
 export default { render };

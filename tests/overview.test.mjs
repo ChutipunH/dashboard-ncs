@@ -17,8 +17,8 @@ test('overview basics', () => {
   assert.match(out, /เก็บแล้ว/); assert.match(out, /รอชำระ/); assert.match(out, /ยังไม่ออกบิล/);
   assert.match(out, /Y1 งานมิเตอร์/); assert.match(out, /ปริมาณงานแยกเขต/); assert.match(out, /ใกล้ครบกำหนด/);
   assert.match(out, /ล้าน/);
-  assert.ok(out.includes(`href="${buildHash('list', { group: 'pending' })}"`));
-  assert.ok(out.includes(`href="${buildHash('list', { khet: khet0 })}"`));
+  assert.ok(out.includes(`href="${esc(buildHash('list', { group: 'pending' }))}"`));
+  assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0 }))}"`));
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
 });
@@ -28,7 +28,7 @@ test('overview khet filter', () => {
   const sub = rows.filter((r) => r.khet === khet0);
   const other = byKhet(rows)[1].khet;
   assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0, group: 'pending' }))}"`));
-  assert.ok(!out.includes(`href="${buildHash('list', { khet: other })}"`));
+  assert.ok(!out.includes(`href="${esc(buildHash('list', { khet: other }))}"`));
   assert.ok(out.includes(`>${countByGroup(sub).pending}<`));
   assert.ok(!/NaN|undefined/.test(out));
 });
@@ -43,4 +43,13 @@ test('overview upcoming tags and escaping', () => {
   const out = String(render(state, route()));
   assert.match(out, /เลยกำหนด \d+ วัน|อีก \d+ วัน|วันนี้/);
   assert.ok(!out.includes('<script>x'));
+});
+
+test('overview money figures and unknown line', () => {
+  const out = String(render(state, route()));
+  assert.ok(!out.includes('฿฿'));
+  for (const f of ['฿749,500', '฿716,750', '฿886,250', '฿67,000', '฿2,170,000', '฿60,500', '฿55,000']) {
+    assert.ok(out.includes(f), f);
+  }
+  assert.match(out, /ไม่ทราบสถานะ 1 สาขา/);
 });

@@ -96,3 +96,15 @@ body{background:var(--bg);color:#fff;font-family:'IBM Plex Sans Thai',system-ui,
 .ov-due{justify-content:space-between}
 .ov-tag{font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(255,210,122,.25);color:#ffd27a;white-space:nowrap}
 .ov-tag.over{background:rgba(255,154,184,.25);color:#ff9ab8}
+
+/* overview layout: single column on mobile (order set below), two stacked columns >=900px */
+.ov-page{display:flex;flex-direction:column}
+.ov-col{display:contents}
+.ov-rev{order:1}.ov-status{order:2}.ov-unknown{order:3}.ov-khetcard{order:4}.ov-duecard{order:5}
+@media (min-width:900px){
+  #app>.ov-page{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  .ov-col{display:flex;flex-direction:column;min-width:0}
+  .ov-col>*{order:0}
+  .ov-col .card,.ov-col .ov-status{margin-bottom:10px}
+  .ov-col>:last-child{margin-bottom:0}
+}
