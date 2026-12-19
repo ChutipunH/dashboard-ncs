@@ -17,6 +17,10 @@ export function parseDate(v) {
   }
   if (typeof v !== 'string') return null;
   const s = v.trim();
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const n = Number(s);
+    return n >= 20000 && n <= 80000 ? parseDate(n) : null;
+  }
   let m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/.exec(s);
   if (m) return ymd(+m[1], +m[2], +m[3]);
   m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
@@ -39,8 +43,13 @@ export function parseAmount(v) {
 export function parseCoord(v) {
   let n;
   if (typeof v === 'number') n = v;
-  else if (typeof v === 'string' && v.trim() !== '') n = Number(v.trim());
-  else return null;
+  else if (typeof v === 'string' && v.trim() !== '') {
+    const s = v.trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const t = Date.parse(s);
+      n = Number.isNaN(t) ? NaN : Math.round(((t - Date.UTC(1899, 11, 30)) / 86400000) * 1e6) / 1e6;
+    } else n = Number(s);
+  } else return null;
   return Number.isFinite(n) && n !== 0 ? n : null;
 }
 
@@ -50,6 +59,17 @@ const text = (v) => {
   return s === '' ? null : s;
 };
 const str = (v) => text(v) ?? '';
+const inBox = (n, lo, hi) => (n !== null && n >= lo && n <= hi ? n : null);
+const flag = (v, yes, no) => {
+  if (v === true || v === 1) return yes;
+  if (v === false || v === 0) return no;
+  const t = text(v);
+  if (t === null) return no;
+  const l = t.toLowerCase();
+  if (l === '1' || l === 'true') return yes;
+  if (l === '0' || l === 'false') return no;
+  return t;
+};
 
 export function normalizeRows(raw) {
   const seen = new Map();
@@ -74,17 +94,17 @@ export function normalizeRows(raw) {
       actualCompletionDate: parseDate(r.actual_completion_date),
       responsiblePea: text(r.responsible_pea),
       khet: text(r.khet),
-      lat: parseCoord(r.lat),
-      lng: parseCoord(r.lng),
+      lat: inBox(parseCoord(r.lat), 5, 21),
+      lng: inBox(parseCoord(r.lng), 97, 106),
       amounts: Object.fromEntries(k4.map((k) => [k, parseAmount(r[k])])),
       total: parseAmount(r.total),
       inv: by(parseDate, 'inv'),
       pay: by(parseDate, 'pay'),
       st: { y1: str(r.st_y1), y2: str(r.st_y2), y3: str(r.st_y3) },
       status: str(r.status),
-      moveIn: text(r.move_in),
-      powerOn: text(r.power_on),
-      photoUploaded: text(r.photo_uploaded),
+      moveIn: parseDate(r.move_in) ?? text(r.move_in),
+      powerOn: flag(r.power_on, 'จ่ายไฟแล้ว', 'ยังไม่จ่ายไฟ'),
+      photoUploaded: flag(r.photo_uploaded, 'อัปโหลดแล้ว', 'ยังไม่อัปโหลด'),
       opStatus: text(r.op_status),
     };
   });

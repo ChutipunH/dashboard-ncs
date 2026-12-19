@@ -62,3 +62,60 @@ test('normalizeRows', () => {
   assert.equal(a.opStatus, 'กำลังก่อสร้าง');
   for (const r of rows) assert.ok(!JSON.stringify(r).includes('NaN'));
 });
+
+test('12a parseDate numeric string serial', () => {
+  assert.equal(parseDate('46204'), '2026-07-01');
+  assert.equal(parseDate('46204.5'), '2026-07-01');
+  assert.equal(parseDate('1'), null);
+  assert.equal(parseDate('2026'), null);
+  assert.equal(parseDate('2026-04-10T00:00:00.000Z'), '2026-04-10');
+});
+
+test('12a parseCoord datetime and Thailand box', () => {
+  assert.equal(parseCoord('1900-01-16T10:25:45.984Z'), 17.43456);
+  assert.equal(parseCoord('1900-04-08T17:24:19.008Z'), 99.72522);
+  assert.equal(parseCoord('17.5'), 17.5);
+  assert.equal(parseCoord(100.2), 100.2);
+  assert.equal(parseCoord('garbage'), null);
+  const base = { branch_code: '9001', branch_name: 'x' };
+  const [a, b, c] = normalizeRows([
+    { ...base, lat: '1900-01-16T10:25:45.984Z', lng: '1900-04-08T17:24:19.008Z' },
+    { ...base, lat: 50, lng: 100 },
+    { ...base, lat: 15, lng: 10 },
+  ]);
+  assert.equal(a.lat, 17.43456);
+  assert.equal(a.lng, 99.72522);
+  assert.equal(b.lat, null);
+  assert.equal(b.lng, 100);
+  assert.equal(c.lat, 15);
+  assert.equal(c.lng, null);
+});
+
+test('12a normalizeRows flags and move_in', () => {
+  const base = { branch_code: '9001', branch_name: 'x' };
+  const rows = normalizeRows([
+    { ...base, power_on: '1', photo_uploaded: '1', move_in: '46162', responsible_pea: 'กฟส.ทดสอบ ', y1: '7750', y2: '415147.68', extra: '', total: '422897.68' },
+    { ...base, power_on: '0', photo_uploaded: '', move_in: 'รอ ' },
+    { ...base, power_on: '', photo_uploaded: null, move_in: null },
+    { ...base, power_on: true, photo_uploaded: false },
+    { ...base, power_on: ' ข้อความ ', photo_uploaded: 'ใช่' },
+  ]);
+  assert.equal(rows[0].powerOn, 'จ่ายไฟแล้ว');
+  assert.equal(rows[0].photoUploaded, 'อัปโหลดแล้ว');
+  assert.equal(rows[0].moveIn, '2026-05-20');
+  assert.equal(rows[0].responsiblePea, 'กฟส.ทดสอบ');
+  assert.equal(rows[0].amounts.y1, 7750);
+  assert.equal(rows[0].amounts.y2, 415147.68);
+  assert.equal(rows[0].amounts.extra, 0);
+  assert.equal(rows[0].total, 422897.68);
+  assert.equal(rows[1].powerOn, 'ยังไม่จ่ายไฟ');
+  assert.equal(rows[1].photoUploaded, 'ยังไม่อัปโหลด');
+  assert.equal(rows[1].moveIn, 'รอ');
+  assert.equal(rows[2].powerOn, 'ยังไม่จ่ายไฟ');
+  assert.equal(rows[2].photoUploaded, 'ยังไม่อัปโหลด');
+  assert.equal(rows[2].moveIn, null);
+  assert.equal(rows[3].powerOn, 'จ่ายไฟแล้ว');
+  assert.equal(rows[3].photoUploaded, 'ยังไม่อัปโหลด');
+  assert.equal(rows[4].powerOn, 'ข้อความ');
+  assert.equal(rows[4].photoUploaded, 'ใช่');
+});
