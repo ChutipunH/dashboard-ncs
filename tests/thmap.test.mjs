@@ -33,3 +33,8 @@ test('loadKhets returns null when fetch fails', async () => {
   console.error = () => {};
   try { assert.equal(await loadKhets(), null); } finally { globalThis.fetch = orig; console.error = err; }
 });
+
+test('theme.css: .kh-lbl.dim beats Leaflet inline tooltip opacity', () => {
+  const css = readFileSync(new URL('../assets/css/theme.css', import.meta.url), 'utf8');
+  assert.match(css, /\.kh-lbl\.dim\s*\{[^}]*opacity:\s*\.35\s*!important/);
+});

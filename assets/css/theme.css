@@ -282,6 +282,6 @@ select.chip option{color:#111;background:#fff}
 /* PEA khet labels on the Thai map */
 .kh-lbl{background:none;border:0;box-shadow:none;color:#e9fffc;font:600 12px 'IBM Plex Sans Thai',sans-serif;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.9);padding:0;white-space:nowrap}
 .kh-lbl:before{display:none}
-.kh-lbl.dim{opacity:.35}
+.kh-lbl.dim{opacity:.35!important}
 .kh-lbl.mea{color:#9aa3c7;font-weight:500;font-size:10px}
 @media (max-width:560px){.kh-lbl{font-size:10px}}
