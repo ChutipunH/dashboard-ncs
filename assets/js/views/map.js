@@ -33,9 +33,13 @@ export async function mount(root, state, route) {
   if (f.year) keep.year = f.year;
   wireChips(root, 'map', keep);
   if (!window.L || !el) return;
-  const rings = await loadOutline();
-  if (!el.isConnected) return; // view was replaced while the outline loaded
-  map = createThaiMap(el, applyFilters(state.rows, f, state.today), { rings });
+  try {
+    const rings = await loadOutline();
+    if (!el.isConnected) return; // view was replaced while the outline loaded
+    map = createThaiMap(el, applyFilters(state.rows, f, state.today), { rings });
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 export function unmount() {

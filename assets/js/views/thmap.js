@@ -36,6 +36,11 @@ export async function loadOutline() {
   return outline;
 }
 
+// R14: a container resize may only reset the view while the user has not moved it and no khet is focused.
+export function shouldRefit({ focused, home, zoom, centerDistM }) {
+  return !focused && !!home && zoom === home.zoom && centerDistM < 50;
+}
+
 export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = {}) {
   const L = window.L;
   const map = L.map(el, {
@@ -47,9 +52,13 @@ export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = 
 
   const fit = () => {
     map.setMinZoom(0);
-    map.fitBounds(TH_BOUNDS, { padding: [4, 4] });
+    map.fitBounds(TH_BOUNDS, { padding: [4, 4], animate: false });
     map.setMinZoom(map.getZoom());
+    snap();
   };
+  let focused = false;
+  let home = null;
+  const snap = () => { home = { zoom: map.getZoom(), center: map.getCenter() }; };
   fit();
 
   let clip = () => {};
@@ -85,8 +94,11 @@ export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = 
     ro = new ResizeObserver(() => {
       if (el.clientWidth === lastW && el.clientHeight === lastH) return;
       lastW = el.clientWidth; lastH = el.clientHeight;
+      const refit = shouldRefit({
+        focused, home, zoom: map.getZoom(), centerDistM: home ? map.getCenter().distanceTo(home.center) : Infinity,
+      });
       map.invalidateSize();
-      fit();
+      if (refit) fit();
       clip();
     });
     ro.observe(el);
@@ -94,14 +106,20 @@ export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = 
 
   function focusKhet(khet) {
     const sel = [];
+    focused = false;
     for (const { m, khet: k } of markers) {
       const on = !khet || k === khet;
       m.setStyle({ fillOpacity: on ? 1 : 0.1, opacity: on ? 1 : 0.15 });
       m.getElement().classList.toggle('th-pin', on);
       if (on) sel.push(m.getLatLng());
     }
-    if (khet && sel.length) map.flyToBounds(sel, { padding: [50, 50], maxZoom: 11, duration: 0.9 });
-    else map.flyToBounds(TH_BOUNDS, { padding: [4, 4], duration: 0.9 });
+    if (khet && sel.length) {
+      focused = true;
+      map.flyToBounds(sel, { padding: [50, 50], maxZoom: 11, duration: 0.9 });
+    } else {
+      map.once('moveend', snap);
+      map.flyToBounds(TH_BOUNDS, { padding: [4, 4], duration: 0.9 });
+    }
   }
 
   function destroy() {

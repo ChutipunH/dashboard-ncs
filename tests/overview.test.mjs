@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { buildHash } from '../assets/js/filters.js';
 import { esc } from '../assets/js/format.js';
-import { byKhet, countByGroup } from '../assets/js/rules.js';
+import { byKhet, countByGroup, revenueByMoney } from '../assets/js/rules.js';
+import { baht } from '../assets/js/format.js';
 import { render } from '../assets/js/views/overview.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
@@ -15,10 +16,8 @@ const khet0 = byKhet(rows)[0].khet;
 test('overview basics', () => {
   const out = String(render(state, route()));
   assert.match(out, /เก็บแล้ว/); assert.match(out, /รอชำระ/); assert.match(out, /ยังไม่ออกบิล/);
-  assert.match(out, /Y1 งานมิเตอร์/); assert.match(out, /ปริมาณงานแยกเขต/); assert.match(out, /ใกล้ครบกำหนด/);
-  assert.match(out, /ล้าน/);
+  assert.match(out, /ปริมาณงานแยกเขต/); assert.match(out, /ใกล้ครบกำหนด/);
   assert.ok(out.includes(`href="${esc(buildHash('list', { group: 'pending' }))}"`));
-  assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0 }))}"`));
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
 });
@@ -26,9 +25,7 @@ test('overview basics', () => {
 test('overview khet filter', () => {
   const out = String(render(state, route({ khet: khet0 })));
   const sub = rows.filter((r) => r.khet === khet0);
-  const other = byKhet(rows)[1].khet;
   assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0, group: 'pending' }))}"`));
-  assert.ok(!out.includes(`href="${esc(buildHash('list', { khet: other }))}"`));
   assert.ok(out.includes(`>${countByGroup(sub).pending}<`));
   assert.ok(!/NaN|undefined/.test(out));
 });
@@ -48,8 +45,44 @@ test('overview upcoming tags and escaping', () => {
 test('overview money figures and unknown line', () => {
   const out = String(render(state, route()));
   assert.ok(!out.includes('฿฿'));
-  for (const f of ['฿749,500', '฿716,750', '฿886,250', '฿67,000', '฿2,170,000', '฿60,500', '฿55,000']) {
+  for (const f of ['฿749,500', '฿716,750', '฿886,250', '฿2,352,500']) { // by-type figures were cut with the type pane
     assert.ok(out.includes(f), f);
   }
   assert.match(out, /ไม่ทราบสถานะ 1 สาขา/);
+});
+
+const coll = revenueByMoney(rows);
+const khetsInOrder = (out) => [...out.matchAll(/data-khet="([^"]*)"/g)].map((m) => m[1]);
+
+test('overview hero is collected revenue with year label', () => {
+  const out = String(render(state, route()));
+  assert.match(out, /รายได้ที่เก็บเงินแล้ว \(ทุกปี\)/);
+  assert.ok(out.includes(`>${baht(Math.round(coll.collected))}<`));
+  assert.match(out, /จากมูลค่างานทั้งหมด/);
+  assert.ok(out.includes(Math.round((coll.collected / coll.total) * 100) + '%'));
+  const y = String(render(state, route({ year: '2026' })));
+  assert.match(y, /\(งานปี 2569\)/);
+});
+
+test('overview khet columns: fixed order, region names, others last', () => {
+  const out = String(render(state, route()));
+  const order = khetsInOrder(out);
+  const fixed = ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.'].flatMap((p) => [1, 2, 3].map((n) => p + n));
+  assert.deepEqual(order.slice(0, 12), fixed);
+  assert.ok(order.length > 12, 'fixture khets follow as others');
+  for (const w of ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'กลาง', 'ใต้']) assert.ok(out.includes(w), w);
+  assert.match(out, /class="ov-col[^"]*"[^>]*aria-label="กฟน\.1: คงค้าง 0, ระหว่างเก็บเงิน 0, เก็บเงินครบ 0, รวม 0"/);
+});
+
+test('overview status links keep khet and year', () => {
+  const out = String(render(state, route({ khet: khet0, year: '2026' })));
+  assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0, year: '2026', group: 'done' }))}"`));
+});
+
+test('overview empty rows: zero ring, no NaN, XSS name escaped', () => {
+  const out = String(render({ ...state, rows: [] }, route()));
+  assert.match(out, /0%/);
+  assert.ok(!/NaN|undefined/.test(out));
+  const full = String(render(state, route()));
+  assert.ok(!/<script/i.test(full));
 });
