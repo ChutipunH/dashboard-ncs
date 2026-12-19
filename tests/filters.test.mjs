@@ -91,7 +91,7 @@ test('sortDefault', () => {
   assert.deepEqual(ids(s), [
     'B001', 'B006', 'B002', 'B-DUP',
     'B005', 'B-XSS', 'B004', 'B-DUP-2', 'B003', 'B007', 'B008',
-    'row-13', 'B009',
+    'B009', 'row-13',
   ]);
 });
 

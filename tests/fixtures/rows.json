@@ -398,7 +398,7 @@
   {
     "ref": "edge",
     "branch_code": null,
-    "branch_name": null,
+    "branch_name": "สาขาไม่มีรหัส",
     "start_date": null,
     "target_date": null,
     "actual_completion_date": null,

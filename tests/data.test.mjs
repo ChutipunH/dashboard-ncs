@@ -50,7 +50,7 @@ test('normalizeRows', () => {
   const e = rows.find(r => r.ref === 'edge');
   assert.equal(e.total, 0); assert.equal(e.lat, null); assert.equal(e.lng, null);
   assert.equal(e.status, ''); assert.equal(e.st.y1, '');
-  assert.equal(e.branchCode, ''); assert.equal(e.branchName, '');
+  assert.equal(e.branchCode, ''); assert.equal(e.branchName, 'สาขาไม่มีรหัส');
   assert.equal(e.targetDate, null); assert.equal(e.inv.y1, null);
   assert.deepEqual(e.amounts, { y1: 0, y2: 0, y3: 0, extra: 0 });
   assert.match(e.id, /^row-\d+$/);
@@ -118,4 +118,23 @@ test('12a normalizeRows flags and move_in', () => {
   assert.equal(rows[3].photoUploaded, 'ยังไม่อัปโหลด');
   assert.equal(rows[4].powerOn, 'ข้อความ');
   assert.equal(rows[4].photoUploaded, 'ใช่');
+});
+
+test('12b blank Excel rows are dropped', () => {
+  const formulaOnly = { branch_code: null, branch_name: '  ', status: 'ไม่มีรายการเรียกเก็บ', st_y1: 'ไม่มีรายการ', total: 0, op_status: 'ปกติ', power_on: 0 };
+  const rows = normalizeRows([
+    { branch_code: 'T1', branch_name: 'ทดสอบ 1' },
+    formulaOnly,
+    { branch_code: '', branch_name: 'มีชื่อไม่มีรหัส' },
+    { branch_code: 'T3', branch_name: null },
+    { branch_code: 'T1', branch_name: 'ทดสอบ 1 ซ้ำ' },
+  ]);
+  assert.deepEqual(rows.map(r => r.id), ['T1', 'row-3', 'T3', 'T1-2']);
+  assert.equal(rows[1].branchName, 'มีชื่อไม่มีรหัส');
+  assert.equal(rows[2].branchName, '');
+  assert.equal(normalizeRows([formulaOnly, { branch_code: 7, branch_name: ' ' }, {}]).length, 1);
+});
+
+test('12b fixture has no fully blank rows', () => {
+  assert.equal(normalizeRows(fixture).length, fixture.length);
 });

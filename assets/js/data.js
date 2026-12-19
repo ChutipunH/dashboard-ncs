@@ -73,8 +73,9 @@ const flag = (v, yes, no) => {
 
 export function normalizeRows(raw) {
   const seen = new Map();
-  return raw.map((r, i) => {
+  return raw.flatMap((r, i) => {
     const branchCode = str(r.branch_code);
+    if (branchCode === '' && str(r.branch_name) === '') return [];
     let id;
     if (branchCode === '') id = `row-${i + 1}`;
     else {
@@ -84,7 +85,7 @@ export function normalizeRows(raw) {
     }
     const k4 = ['y1', 'y2', 'y3', 'extra'];
     const by = (fn, p) => Object.fromEntries(k4.map((k) => [k, fn(r[`${p}_${k}`])]));
-    return {
+    return [{
       id,
       ref: text(r.ref),
       branchCode,
@@ -106,7 +107,7 @@ export function normalizeRows(raw) {
       powerOn: flag(r.power_on, 'จ่ายไฟแล้ว', 'ยังไม่จ่ายไฟ'),
       photoUploaded: flag(r.photo_uploaded, 'อัปโหลดแล้ว', 'ยังไม่อัปโหลด'),
       opStatus: text(r.op_status),
-    };
+    }];
   });
 }
 
