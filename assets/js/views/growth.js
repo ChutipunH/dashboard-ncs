@@ -2,7 +2,7 @@ import { html, raw } from '../html.js';
 import { esc, baht } from '../format.js';
 import { thaiMonth, growthSeries, growthCompare } from '../growth.js';
 
-export const REGION_COLORS = [['กฟน.', '#338ced'], ['กฟฉ.', '#e76624'], ['กฟก.', '#9887ef'], ['กฟต.', '#0aac23'], ['อื่น ๆ', '#9aa3c7']];
+export const REGION_COLORS = [['กฟน.', '#3f9cff'], ['กฟฉ.', '#f0702a'], ['กฟก.', '#9e87f8'], ['กฟต.', '#1dbe3c'], ['อื่น ๆ', '#9aa3c7']];
 const KHET_COLOR = '#82ece4';
 const BAR_H = 220, LINE_H = 160, PL = 46, PR = 8;
 
@@ -50,7 +50,7 @@ function barsSvg(s, ui, sel) {
       acc += v;
       return html`<rect x="${cx}" y="${y1}" width="${w}" height="${Math.max(y0 - y1 - 2, 1)}" fill="${c}" rx="${j === topIdx ? 4 : 0}"/>`;
     });
-    return html`<g class="bar-g" data-i="${i}" opacity="${i === sel ? 1 : 0.7}"><rect class="hit" x="${x}" y="${T}" width="${bw}" height="${BAR_H - T - B}"/>${parts}
+    return html`<g class="bar-g${i === sel ? ' sel' : ''}" data-i="${i}"><rect class="hit" x="${x}" y="${T}" width="${bw}" height="${BAR_H - T - B}"/>${parts}
       ${s.total[i] ? html`<text class="vlab" x="${cx + w / 2}" y="${y(s.total[i]) - 5}" text-anchor="middle">${short(s.total[i], ui.metric)}</text>` : ''}
       <text class="axis${i === sel ? ' selm' : ''}" x="${x + bw / 2}" y="${BAR_H - 8}" text-anchor="middle">${monthLabel(s, i, sel, bw)}</text></g>`;
   });

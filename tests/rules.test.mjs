@@ -17,7 +17,7 @@ test('statusGroup', () => {
     '  ชำระครบทุกรายการ (3/3) ': 'done', '': 'unknown', 'ยกเลิก': 'unknown',
   };
   for (const [s, g] of Object.entries(cases)) assert.equal(statusGroup(s), g, s);
-  assert.deepEqual(GROUP_LABEL, { pending: 'คงค้าง', collecting: 'ระหว่างเก็บเงิน', done: 'เก็บเงินครบ', unknown: 'ไม่ทราบสถานะ' });
+  assert.deepEqual(GROUP_LABEL, { pending: 'คงค้าง', collecting: 'ระหว่างชำระ', done: 'ชำระครบ', unknown: 'ไม่ทราบสถานะ' });
 });
 
 test('buckets', () => {

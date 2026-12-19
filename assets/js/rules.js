@@ -1,8 +1,8 @@
 // Business rules: status groups, revenue buckets, due dates, per-khet summary.
 export const GROUP_LABEL = {
   pending: 'คงค้าง',
-  collecting: 'ระหว่างเก็บเงิน',
-  done: 'เก็บเงินครบ',
+  collecting: 'ระหว่างชำระ',
+  done: 'ชำระครบ',
   unknown: 'ไม่ทราบสถานะ',
 };
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];

@@ -43,7 +43,7 @@ function dueTag(row, today) {
 
 function column(c, max, idx, total, sel) {
   const parts = GROUPS.filter((g) => c[g] > 0);
-  const label = `${c.khet}: คงค้าง ${c.pending}, ระหว่างเก็บเงิน ${c.collecting}, เก็บเงินครบ ${c.done}${c.unknown ? `, ไม่ทราบสถานะ ${c.unknown}` : ''}, รวม ${c.count}`;
+  const label = `${c.khet}: คงค้าง ${c.pending}, ระหว่างชำระ ${c.collecting}, ชำระครบ ${c.done}${c.unknown ? `, ไม่ทราบสถานะ ${c.unknown}` : ''}, รวม ${c.count}`;
   const side = idx < 2 ? 'tl' : idx >= total - 2 ? 'tr' : '';
   return html`<button type="button" class="ov-col ${side}${sel === c.khet ? ' sel' : sel ? ' dim' : ''}" data-khet="${c.khet}" aria-label="${label}"${sel === c.khet ? raw(' aria-pressed="true"') : ''}${c.count ? '' : ' disabled'}>
     <span class="v ${c.count ? '' : 'zero'}">${c.count}</span>
@@ -116,7 +116,7 @@ export function jobsTpl(scoped, f = {}, today) {
   const c = countByGroup(list);
   const title = f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : `งาน · ${list.length} งาน`;
   return html`<div class="ov-jobs-head"><h2 class="ov-h">${title}</h2>
-    <span class="ov-jobs-sum">คงค้าง ${c.pending} · ระหว่างเก็บเงิน ${c.collecting} · เก็บเงินครบ ${c.done}</span></div>
+    <span class="ov-jobs-sum">คงค้าง ${c.pending} · ระหว่างชำระ ${c.collecting} · ชำระครบ ${c.done}</span></div>
   ${list.length
     ? html`<div class="ov-jobs-grid">${list.map((r) => {
       const g = statusGroup(r.status);

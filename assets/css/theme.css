@@ -345,6 +345,7 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .ov-growth .bar-g{cursor:pointer}
 .ov-growth .bar-g .hit{fill:transparent}
 .ov-growth .bar-g:hover .hit{fill:rgba(255,255,255,.05)}
+.ov-growth .bar-g.sel .hit{fill:rgba(130,236,228,.08)}
 .ov-growth .vlab{fill:#e9fffc;font-size:11px;font-weight:600;font-family:inherit}
 .g-tip{position:fixed;z-index:2000;pointer-events:none;background:rgba(10,12,28,.94);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;min-width:150px;color:#e9fffc}
 .g-tip[hidden]{display:none}
