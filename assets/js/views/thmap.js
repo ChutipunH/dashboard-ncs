@@ -59,6 +59,13 @@ export function khetFill(code, focused) {
   return focused === code ? 0.16 : 0.035;
 }
 
+// เส้นแบ่งจังหวัด: จางตอนดูทั้งประเทศ ชัดขึ้นเมื่อซูมเข้าไปดูเขต
+export function provLineStyle(zoom) {
+  if (zoom >= 8) return { opacity: 0.55, weight: 1.2 };
+  if (zoom >= 6.5) return { opacity: 0.4, weight: 1 };
+  return { opacity: 0.22, weight: 0.8 };
+}
+
 // R14: a container resize may only reset the view while the user has not moved it and no khet is focused.
 export function shouldRefit({ focused, home, zoom, centerDistM }) {
   return !focused && !!home && zoom === home.zoom && centerDistM < 50;
@@ -126,7 +133,8 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
       L.polygon(khets.mea.rings, { pane: 'khet', fillColor: '#9aa3c7', fillOpacity: 0.22, stroke: false, interactive: false }).addTo(map);
       L.tooltip({ permanent: true, direction: 'right', offset: [14, 0], className: 'kh-lbl mea', interactive: false }).setLatLng([13.75, 100.6]).setContent(esc('การไฟฟ้านครหลวง')).addTo(map);
     }
-    L.polyline(khets.provLines, { pane: 'khet', color: '#ffffff', opacity: 0.13, weight: 0.7, interactive: false }).addTo(map);
+    const prov = L.polyline(khets.provLines, { pane: 'khet', color: '#dfe6ff', interactive: false, ...provLineStyle(map.getZoom()) }).addTo(map);
+    map.on('zoomend', () => prov.setStyle(provLineStyle(map.getZoom())));
     L.polyline(khets.dividers, { pane: 'khet', color: '#82ece4', opacity: 0.6, weight: 1.6, interactive: false }).addTo(map);
   }
 
