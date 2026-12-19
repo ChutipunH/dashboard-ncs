@@ -3,6 +3,8 @@ import { parseHash, buildHash, filterOptions } from './filters.js';
 import { thaiDateTime } from './format.js';
 import { html, raw } from './html.js';
 import overview from './views/overview.js';
+import list from './views/list.js';
+import detail from './views/detail.js';
 
 // Placeholder views (Tasks 8-10 replace each with an import from ./views/*.js).
 const placeholder = (name) => ({
@@ -10,8 +12,8 @@ const placeholder = (name) => ({
 });
 const views = {
   overview,
-  list: placeholder('รายการงาน'),
-  detail: placeholder('รายละเอียดงาน'),
+  list,
+  detail,
   map: placeholder('แผนที่'),
 };
 
