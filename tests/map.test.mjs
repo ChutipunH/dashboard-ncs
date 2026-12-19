@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, applyFilters } from '../assets/js/filters.js';
 import { esc } from '../assets/js/format.js';
-import mapView from '../assets/js/views/map.js';
+import mapView, { popupHtml } from '../assets/js/views/map.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const state = { rows, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' };
@@ -20,7 +20,9 @@ test('map: container and no-coords count from fixture', () => {
 });
 
 test('map: count changes under khet filter', () => {
-  const khet = rows.find((r) => r.khet && noCoord(applyFilters(rows, { khet: r.khet }, state.today)) !== noCoord(rows)).khet;
+  const row = rows.find((r) => r.khet && noCoord(applyFilters(rows, { khet: r.khet }, state.today)) !== noCoord(rows));
+  assert.ok(row, 'fixture needs a khet whose no-coords count differs from the total');
+  const khet = row.khet;
   const n = noCoord(applyFilters(rows, { khet }, state.today));
   const o = out('#/map?khet=' + encodeURIComponent(khet));
   if (n > 0) assert.ok(o.includes(`ไม่มีพิกัด ${n} สาขา`));
@@ -44,10 +46,21 @@ test('map: empty state with clear link', () => {
 });
 
 test('map: chips reflect route filters', () => {
-  const khet = rows.find((r) => r.khet).khet;
+  const row = rows.find((r) => r.khet);
+  assert.ok(row, 'fixture needs a row with khet');
+  const khet = row.khet;
   const o = out('#/map?group=pending&khet=' + encodeURIComponent(khet));
   assert.match(o, new RegExp(`<option value="${esc(khet)}" selected`));
   assert.match(o, /<option value="pending" selected/);
   assert.match(out('#/map?range=custom&from=2026-01-01'), /type="date"/);
   assert.ok(!/NaN|undefined/.test(o));
+});
+
+test('map: popup escapes XSS fixture row', () => {
+  const r = rows.find((x) => x.id === 'xss' || /<script/.test(x.branchName));
+  assert.ok(r, 'fixture needs the xss row');
+  const p = popupHtml(r);
+  assert.ok(p.includes('&lt;'));
+  assert.doesNotMatch(p, /<script/);
+  assert.ok(p.includes(`href="#/job/${encodeURIComponent(r.id)}"`));
 });

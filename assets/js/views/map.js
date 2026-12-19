@@ -6,8 +6,8 @@ import { chipsTpl, wireChips } from './chips.js';
 
 // Literal colours for Leaflet (mirror --c-* in theme.css).
 const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 const DEFAULT_CENTER = [17.0, 99.8];
 const DEFAULT_ZOOM = 8;
 
@@ -21,16 +21,16 @@ export function render(state, route) {
   const missing = items.filter((r) => !hasCoord(r)).length;
   return html`<div class="mp-page">
 <section class="card ls-filters">${chipsTpl(state.rows, f)}</section>
-${items.length ? html`<div class="mp-wrap card">
+${items.length ? html`${missing > 0 ? html`<div class="lbl mp-missing">ไม่มีพิกัด ${missing} สาขา</div>` : ''}
+<div class="mp-wrap card">
   <div id="map" class="mp-map" role="region" aria-label="แผนที่สาขา"></div>
-</div>
-${missing > 0 ? html`<div class="lbl mp-missing">ไม่มีพิกัด ${missing} สาขา</div>` : ''}`
+</div>`
   : html`<div class="card ls-empty"><b>ไม่พบงาน</b><div class="lbl">ไม่มีงานที่ตรงกับตัวกรอง</div>
   <a class="btn ls-clear" href="${buildHash('map', {})}">ล้างตัวกรอง</a></div>`}
 </div>`;
 }
 
-function popupHtml(r) {
+export function popupHtml(r) {
   const g = statusGroup(r.status);
   return String(html`<a class="mp-card" href="${buildHash('detail', {}, r.id)}">
   <b class="mp-name">${r.branchName}</b>
@@ -45,7 +45,7 @@ export function mount(root, state, route) {
   wireChips(root, 'map', f.q ? { q: f.q } : {});
   if (!L || !el) return;
   map = L.map(el, { zoomControl: true }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
-  L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+  L.tileLayer(TILE_URL, { attribution: ATTRIBUTION, maxZoom: 16 }).addTo(map);
   const pts = [];
   for (const r of applyFilters(state.rows, f, state.today).filter(hasCoord)) {
     const color = COLORS[statusGroup(r.status)] ?? COLORS.unknown;
