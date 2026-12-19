@@ -2,13 +2,14 @@ import { normalizeRows, todayBangkok, isStale } from './data.js';
 import { parseHash, buildHash, filterOptions } from './filters.js';
 import { thaiDateTime } from './format.js';
 import { html, raw } from './html.js';
+import overview from './views/overview.js';
 
 // Placeholder views (Tasks 8-10 replace each with an import from ./views/*.js).
 const placeholder = (name) => ({
   render: () => html`<div class="card span-all"><b>${name}</b><div class="lbl">กำลังพัฒนา</div></div>`,
 });
 const views = {
-  overview: placeholder('ภาพรวม'),
+  overview,
   list: placeholder('รายการงาน'),
   detail: placeholder('รายละเอียดงาน'),
   map: placeholder('แผนที่'),

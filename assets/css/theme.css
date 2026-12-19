@@ -75,3 +75,24 @@ body{background:var(--bg);color:#fff;font-family:'IBM Plex Sans Thai',system-ui,
 @media (prefers-reduced-motion:reduce){
   *,*:before,*:after{animation:none!important;transition:none!important}
 }
+
+/* ===== overview page ===== */
+.ov-total{font-size:30px;font-weight:700;margin:2px 0 8px}
+.ov-panes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;scrollbar-width:none}
+.ov-panes::-webkit-scrollbar{display:none}
+.ov-pane{flex:0 0 100%;scroll-snap-align:start}
+.ov-line{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+.ov-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.ov-bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.12);margin:6px 0}
+.ov-bar i{display:block;height:100%}
+.ov-status{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.ov-stat{color:#fff;text-decoration:none;display:block}
+.ov-stat b{display:block;font-size:24px}
+.ov-unknown{display:block;color:#9aa3c7;font-size:12px;margin:-4px 0 10px;text-decoration:none}
+.ov-h{margin:0 0 8px;font-size:14px}
+.ov-khet,.ov-due{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;padding:6px 0;font-size:13px}
+.ov-kname{flex:0 0 38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-khet .ov-bar{flex:1;margin:0}
+.ov-due{justify-content:space-between}
+.ov-tag{font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(255,210,122,.25);color:#ffd27a;white-space:nowrap}
+.ov-tag.over{background:rgba(255,154,184,.25);color:#ff9ab8}
