@@ -4,7 +4,7 @@ import { statusGroup, dueInfo } from './rules.js';
 const NO_KHET = 'ไม่ระบุเขต';
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
 const RANGES = ['all', 'year', 'quarter', 'month', 'custom'];
-const KEYS = ['khet', 'group', 'pea', 'range', 'from', 'to', 'q'];
+const KEYS = ['khet', 'group', 'pea', 'range', 'from', 'to', 'q', 'year'];
 const th = (a, b) => a.localeCompare(b, 'th');
 
 export function parseHash(hash) {
@@ -32,6 +32,7 @@ export function parseHash(hash) {
     if (v === '') continue;
     if (k === 'group' && !GROUPS.includes(v)) continue;
     if (k === 'range' && !RANGES.includes(v)) continue;
+    if (k === 'year' && !/^\d{4}$/.test(v)) continue;
     filters[k] = v;
   }
   return { view, id: null, filters };
@@ -74,6 +75,20 @@ export function rangeBounds(range, today, from, to) {
   }
 }
 
+export function jobYear(row) {
+  const d = row.startDate || row.targetDate;
+  return d ? Number(String(d).slice(0, 4)) : null;
+}
+
+export function yearOptions(rows, today) {
+  const ys = new Set([Number(String(today).slice(0, 4))]);
+  for (const r of rows) {
+    const y = jobYear(r);
+    if (y != null) ys.add(y);
+  }
+  return [...ys].sort((a, b) => a - b);
+}
+
 export function applyFilters(rows, f = {}, today) {
   const q = String(f.q ?? '').trim().toLowerCase();
   const ranged = f.range && f.range !== 'all';
@@ -83,6 +98,7 @@ export function applyFilters(rows, f = {}, today) {
       if (f.khet === NO_KHET ? r.khet != null : r.khet !== f.khet) return false;
     }
     if (f.group && statusGroup(r.status) !== f.group) return false;
+    if (f.year && jobYear(r) !== Number(f.year)) return false;
     if (f.pea && r.responsiblePea !== f.pea) return false;
     if (ranged) {
       if (!r.startDate) return false;

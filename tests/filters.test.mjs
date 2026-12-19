@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import {
-  parseHash, buildHash, rangeBounds, applyFilters, sortDefault, filterOptions,
+  parseHash, buildHash, rangeBounds, applyFilters, sortDefault, filterOptions, jobYear, yearOptions,
 } from '../assets/js/filters.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
@@ -103,4 +103,33 @@ test('filterOptions', () => {
   assert.deepEqual(o.pea, ['กฟจ.ตาก', 'กฟจ.พิษณุโลก', 'กฟอ.ศรีสัชนาลัย', 'กฟส.สวรรคโลก'].sort((a, b) => a.localeCompare(b, 'th')));
   assert.ok(!o.pea.includes(null));
   assert.deepEqual(filterOptions(rows.filter((r) => r.khet)).khet.includes('ไม่ระบุเขต'), false);
+});
+
+test('jobYear', () => {
+  assert.equal(jobYear({ startDate: '2026-03-01', targetDate: '2025-01-01' }), 2026);
+  assert.equal(jobYear({ startDate: null, targetDate: '2027-01-05' }), 2027);
+  assert.equal(jobYear({ startDate: null, targetDate: null }), null);
+});
+
+test('yearOptions', () => {
+  const expected = [...new Set([...rows.map(jobYear).filter((y) => y != null), 2026])].sort((a, b) => a - b);
+  assert.deepEqual(yearOptions(rows, '2026-12-19'), expected);
+  assert.deepEqual(yearOptions([], '2027-01-02'), [2027]);
+});
+
+test('year hash', () => {
+  assert.equal(buildHash('overview', { year: '2026' }), '#/?year=2026');
+  const f = { khet: 'กฟต.2', year: '2026' };
+  assert.deepEqual(parseHash(buildHash('list', f)), { view: 'list', id: null, filters: f });
+  assert.deepEqual(parseHash('#/?year=abc').filters, {});
+  assert.deepEqual(parseHash('#/?year=20261').filters, {});
+});
+
+test('applyFilters year', () => {
+  const out = applyFilters(rows, { year: '2026' }, TODAY);
+  assert.ok(out.length > 0);
+  assert.ok(out.every((r) => jobYear(r) === 2026));
+  const k = out[0].khet;
+  const both = applyFilters(rows, { year: '2026', khet: k }, TODAY);
+  assert.deepEqual(ids(both), ids(out.filter((r) => r.khet === k)));
 });

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import {
   statusGroup, GROUP_LABEL, itemBucket, extraBucket, revenueByMoney, revenueByType,
-  countByGroup, byKhet, dueInfo, upcoming,
+  countByGroup, byKhet, dueInfo, upcoming, REGIONS, khetGroups,
 } from '../assets/js/rules.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
@@ -85,4 +85,34 @@ test('upcoming on fixture', () => {
   const refs = upcoming(rows, '2026-12-19').map((r) => r.ref);
   assert.deepEqual(refs, ['CJ-TEST-2569-001', 'CJ-TEST-2569-006', 'CJ-TEST-2569-002', 'dup-a']);
   assert.equal(upcoming(rows, '2026-12-19', 2).length, 2);
+});
+
+test('khetGroups from fixture', () => {
+  const g = khetGroups(rows);
+  assert.ok(g.length >= 4);
+  assert.deepEqual(g.slice(0, 4).map((x) => x.prefix), REGIONS.map((r) => r[0]));
+  assert.deepEqual(g.slice(0, 4).map((x) => x.prefix), ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.']);
+  for (const x of g.slice(0, 4)) {
+    assert.equal(x.cols.length, 3);
+    assert.deepEqual(x.cols.map((c) => c.short), ['1', '2', '3']);
+  }
+  const total = g.reduce((s, x) => s + x.cols.reduce((a, c) => a + c.count, 0), 0);
+  assert.equal(total, rows.length);
+});
+
+test('khetGroups other group', () => {
+  const g = khetGroups([{ khet: 'กฟต.2', status: 'x' }, { khet: 'กฟต.2', status: 'x' }, { khet: null, status: 'x' }]);
+  assert.equal(g[3].cols[1].khet, 'กฟต.2');
+  assert.equal(g[3].cols[1].count, 2);
+  assert.equal(g.length, 5);
+  assert.equal(g[4].prefix, 'อื่น ๆ');
+  assert.equal(g[4].cols[0].khet, 'ไม่ระบุเขต');
+  assert.equal(g[4].cols[0].short, 'ไม่ระบุเขต');
+  assert.equal(g[4].cols[0].count, 1);
+});
+
+test('khetGroups empty', () => {
+  const g = khetGroups([]);
+  assert.equal(g.length, 4);
+  assert.ok(g.every((x) => x.cols.every((c) => c.count === 0 && c.pending === 0)));
 });

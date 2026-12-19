@@ -72,6 +72,26 @@ export function byKhet(rows) {
   return [...m.values()].sort((a, b) => b.count - a.count || a.khet.localeCompare(b.khet, 'th'));
 }
 
+export const REGIONS = [['กฟน.', 'เหนือ'], ['กฟฉ.', 'ตะวันออกเฉียงเหนือ'], ['กฟก.', 'กลาง'], ['กฟต.', 'ใต้']];
+
+export function khetGroups(rows) {
+  const by = new Map(byKhet(rows).map((e) => [e.khet, e]));
+  const known = new Set();
+  const groups = REGIONS.map(([prefix, name]) => ({
+    prefix,
+    name,
+    cols: [1, 2, 3].map((n) => {
+      const khet = prefix + n;
+      known.add(khet);
+      const e = by.get(khet) ?? { pending: 0, collecting: 0, done: 0, unknown: 0, count: 0 };
+      return { khet, short: String(n), pending: e.pending, collecting: e.collecting, done: e.done, unknown: e.unknown, count: e.count };
+    }),
+  }));
+  const others = byKhet(rows).filter((e) => !known.has(e.khet));
+  if (others.length) groups.push({ prefix: 'อื่น ๆ', name: '', cols: others.map((e) => ({ ...e, short: e.khet })) });
+  return groups;
+}
+
 function dayNum(s) {
   const [y, m, d] = s.split('-').map(Number);
   return Date.UTC(y, m - 1, d) / 86400000;
