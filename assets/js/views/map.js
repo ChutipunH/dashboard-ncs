@@ -1,6 +1,6 @@
 import { html } from '../html.js';
 import { buildHash, applyFilters } from '../filters.js';
-import { createThaiMap, loadOutline, popupHtml } from './thmap.js';
+import { createThaiMap, loadOutline, loadKhets, popupHtml } from './thmap.js';
 import { yearChipsTpl } from './yearchips.js';
 import { chipsTpl, wireChips } from './chips.js';
 
@@ -33,9 +33,10 @@ export async function mount(root, state, route) {
   wireChips(root, 'map', keep);
   if (!window.L || !el) return;
   try {
-    const rings = await loadOutline();
+    const [rings, khets] = await Promise.all([loadOutline(), loadKhets()]);
     if (!el.isConnected) return; // view was replaced while the outline loaded
-    map = createThaiMap(el, applyFilters(state.rows, f, state.today), { rings });
+    map = createThaiMap(el, applyFilters(state.rows, f, state.today), { rings, khets });
+    if (f.khet) map.highlightKhet(f.khet);
   } catch (e) {
     console.error(e);
   }

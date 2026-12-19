@@ -1,7 +1,7 @@
 // Thailand-clipped Leaflet map shared by the overview and map pages (spec 8.4).
 // Leaflet (window.L) is only touched inside createThaiMap, never at import time.
 import { html } from '../html.js';
-import { baht } from '../format.js';
+import { baht, esc } from '../format.js';
 import { buildHash } from '../filters.js';
 import { GROUP_LABEL, statusGroup } from '../rules.js';
 
@@ -36,12 +36,31 @@ export async function loadOutline() {
   return outline;
 }
 
+let khetsData; // undefined = not loaded yet, null = failed, object = khet geometry
+export async function loadKhets() {
+  if (khetsData !== undefined) return khetsData;
+  try {
+    const res = await fetch('assets/geo/th-khets.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    khetsData = Array.isArray(data.khets) && data.khets.length ? data : null;
+  } catch (e) {
+    console.error(e);
+    khetsData = null;
+  }
+  return khetsData;
+}
+
+export function khetFill(code, focused) {
+  return focused === code ? 0.16 : 0.035;
+}
+
 // R14: a container resize may only reset the view while the user has not moved it and no khet is focused.
 export function shouldRefit({ focused, home, zoom, centerDistM }) {
   return !focused && !!home && zoom === home.zoom && centerDistM < 50;
 }
 
-export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = {}) {
+export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = popupHtml } = {}) {
   const L = window.L;
   const map = L.map(el, {
     zoomControl: false, zoomAnimation: false, zoomSnap: 0.25, scrollWheelZoom: false,
@@ -77,6 +96,29 @@ export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = 
     clip();
   }
 
+  const khetLayers = [];
+  if (khets) {
+    map.createPane('khet').style.zIndex = 380;
+    for (const k of khets.khets) {
+      const poly = L.polygon(k.rings, { pane: 'khet', stroke: false, fillColor: '#82ece4', fillOpacity: khetFill(k.code, null), interactive: false }).addTo(map);
+      const lbl = L.tooltip({ permanent: true, direction: 'center', className: 'kh-lbl', interactive: false }).setLatLng(k.center).setContent(esc(k.code)).addTo(map);
+      khetLayers.push({ code: k.code, poly, lbl });
+    }
+    if (khets.mea?.rings?.length) {
+      L.polygon(khets.mea.rings, { pane: 'khet', fillColor: '#9aa3c7', fillOpacity: 0.22, stroke: false, interactive: false }).addTo(map);
+      L.tooltip({ permanent: true, direction: 'right', offset: [14, 0], className: 'kh-lbl mea', interactive: false }).setLatLng([13.75, 100.6]).setContent(esc('การไฟฟ้านครหลวง')).addTo(map);
+    }
+    L.polyline(khets.provLines, { pane: 'khet', color: '#ffffff', opacity: 0.13, weight: 0.7, interactive: false }).addTo(map);
+    L.polyline(khets.dividers, { pane: 'khet', color: '#82ece4', opacity: 0.6, weight: 1.6, interactive: false }).addTo(map);
+  }
+
+  function highlightKhet(khet) {
+    for (const { code, poly, lbl } of khetLayers) {
+      poly.setStyle({ fillOpacity: khetFill(code, khet) });
+      lbl.getElement()?.classList.toggle('dim', !!khet && code !== khet);
+    }
+  }
+
   const markers = [];
   for (const r of rows) {
     if (r.lat == null || r.lng == null) continue;
@@ -108,6 +150,7 @@ export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = 
   function focusKhet(khet) {
     const sel = [];
     focused = false;
+    highlightKhet(khet);
     for (const { m, khet: k } of markers) {
       const on = !khet || k === khet;
       m.setStyle({ fillOpacity: on ? 1 : 0.1, opacity: on ? 1 : 0.15 });
@@ -128,5 +171,5 @@ export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = 
     map.remove();
   }
 
-  return { map, focusKhet, destroy };
+  return { map, focusKhet, highlightKhet, destroy };
 }

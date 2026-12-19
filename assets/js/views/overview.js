@@ -3,7 +3,7 @@ import { baht } from '../format.js';
 import { buildHash, applyFilters } from '../filters.js';
 import { GROUP_LABEL, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
-import { createThaiMap, loadOutline } from './thmap.js';
+import { createThaiMap, loadOutline, loadKhets } from './thmap.js';
 
 const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
@@ -163,9 +163,9 @@ export async function mount(root, state, route) {
   const el = root.querySelector('#ov-map');
   if (!window.L || !el) return;
   try {
-    const rings = await loadOutline();
+    const [rings, khets] = await Promise.all([loadOutline(), loadKhets()]);
     if (my !== gen || !el.isConnected) return; // view was replaced while the outline loaded
-    mapInst = createThaiMap(el, rows, { rings });
+    mapInst = createThaiMap(el, rows, { rings, khets });
     if (sel) mapInst.focusKhet(sel);
   } catch (e) {
     console.error(e);
