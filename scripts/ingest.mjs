@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from './validate-data.mjs';
 
@@ -41,29 +41,79 @@ export function assemble(parts, batch) {
   return { schema_version: 1, generated_at: batch, rows };
 }
 
-function main([eventPath, inboxDir, dataOut]) {
-  if (!eventPath || !inboxDir || !dataOut) { console.error('usage: node scripts/ingest.mjs <event.json> <inboxDir> <dataJsonOut>'); return 1; }
-  const allow = JSON.parse(readFileSync(new URL('./allowlist.json', import.meta.url), 'utf8'));
-  let payload;
-  try { payload = JSON.parse(readFileSync(eventPath, 'utf8')).client_payload; }
-  catch { console.error('cannot read event file'); return 1; }
-  const errs = validatePart(payload, allow);
-  if (errs.length) { console.error(errs.join('\n')); return 1; }
-  mkdirSync(inboxDir, { recursive: true });
-  writeFileSync(join(inboxDir, `part-${payload.part}.json`), JSON.stringify(payload));
+const STATIC_MSGS = new Set([
+  'payload must be an object', 'schema_version must be 1', 'batch must be an ISO 8601 UTC timestamp',
+  'part and parts must be integers', 'parts must be between 1 and 50', 'part must satisfy 0 <= part < parts',
+  'rows must be an array', 'rows must have at most 50 entries', 'document must be an object',
+  'generated_at must be a non-empty string',
+]);
+// Public logs: map messages to text free of payload-derived names or values.
+export function redact(msg) {
+  if (STATIC_MSGS.has(msg) || msg.startsWith('payload keys must be exactly: ')) return msg.startsWith('payload keys') ? 'payload keys must be exactly: ' + KEYS.join(', ') : msg;
+  let m;
+  if ((m = /^row (\d+): unknown key/.exec(msg))) return `row ${m[1]}: unknown key`;
+  if ((m = /^row (\d+): must be an object$/.exec(msg))) return `row ${m[1]}: must be an object`;
+  if ((m = /^row (\d+): "[\s\S]*" looks like a CA number$/.exec(msg))) return `row ${m[1]}: value looks like a CA number`;
+  if ((m = /^row (\d+): "[\s\S]*" looks like a phone number$/.exec(msg))) return `row ${m[1]}: value looks like a phone number`;
+  return 'invalid payload';
+}
+
+const loadAllow = () => JSON.parse(readFileSync(new URL('./allowlist.json', import.meta.url), 'utf8'));
+const later = (a, b) => Date.parse(a) > Date.parse(b);
+
+function readParts(inboxDir) {
   const stored = [];
-  for (const f of readdirSync(inboxDir)) {
+  let names = [];
+  try { names = readdirSync(inboxDir); } catch { /* no inbox yet */ }
+  for (const f of names) {
     if (!/^part-\d+\.json$/.test(f)) continue;
     try { stored.push(JSON.parse(readFileSync(join(inboxDir, f), 'utf8'))); } catch { /* ignore unreadable */ }
   }
-  const doc = assemble(stored, payload.batch);
+  return stored;
+}
+
+// store <event.json> <inboxDir>: prints "stored <batch>" or "stale".
+function store([eventPath, inboxDir]) {
+  if (!eventPath || !inboxDir) { console.error('usage: node scripts/ingest.mjs store <event.json> <inboxDir>'); return 1; }
+  let payload;
+  try { payload = JSON.parse(readFileSync(eventPath, 'utf8')).client_payload; }
+  catch { console.error('cannot read event file'); return 1; }
+  const errs = validatePart(payload, loadAllow());
+  if (errs.length) { console.error(errs.map(redact).join('\n')); return 1; }
+  const file = join(inboxDir, `part-${payload.part}.json`);
+  try {
+    const existing = JSON.parse(readFileSync(file, 'utf8'));
+    if (typeof existing.batch === 'string' && later(existing.batch, payload.batch)) { console.log('stale'); return 0; }
+  } catch { /* none or unreadable: overwrite */ }
+  mkdirSync(inboxDir, { recursive: true });
+  writeFileSync(file, JSON.stringify(payload));
+  console.log(`stored ${payload.batch}`);
+  return 0;
+}
+
+// assemble <inboxDir> <batch> <dataJsonOut>: prints complete | waiting | stale.
+function assembleCmd([inboxDir, batch, dataOut]) {
+  if (!inboxDir || !batch || !dataOut) { console.error('usage: node scripts/ingest.mjs assemble <inboxDir> <batch> <dataJsonOut>'); return 1; }
+  if (!ISO_UTC.test(batch) || Number.isNaN(Date.parse(batch))) { console.error('batch must be an ISO 8601 UTC timestamp'); return 1; }
+  try {
+    const cur = JSON.parse(readFileSync(dataOut, 'utf8'));
+    if (typeof cur.generated_at === 'string' && later(cur.generated_at, batch)) { console.log('stale'); return 0; }
+  } catch { /* no current data */ }
+  const doc = assemble(readParts(inboxDir), batch);
   if (!doc) { console.log('waiting'); return 0; }
-  const docErrs = validate(doc, allow);
-  if (docErrs.length) { console.error(docErrs.join('\n')); return 1; }
-  mkdirSync(join(dataOut, '..'), { recursive: true });
+  const docErrs = validate(doc, loadAllow());
+  if (docErrs.length) { console.error(docErrs.map(redact).join('\n')); return 1; }
+  mkdirSync(dirname(dataOut), { recursive: true });
   writeFileSync(dataOut, JSON.stringify(doc, null, 2) + '\n');
   console.log('complete');
   return 0;
+}
+
+function main([cmd, ...args]) {
+  if (cmd === 'store') return store(args);
+  if (cmd === 'assemble') return assembleCmd(args);
+  console.error('usage: node scripts/ingest.mjs store|assemble ...');
+  return 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

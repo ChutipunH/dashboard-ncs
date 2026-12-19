@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -56,34 +56,87 @@ test('assemble', () => {
   assert.deepEqual(assemble([p(0), p(1), p(2), p(1, old)], B).rows, [rows[0], rows[1], rows[2]]);
 });
 
-function runCli(payload, dir, name) {
-  const ev = join(dir, name);
-  writeFileSync(ev, JSON.stringify({ client_payload: payload }));
-  return spawnSync(process.execPath, [CLI, ev, join(dir, 'inbox'), join(dir, 'data.json')], { encoding: 'utf8' });
+function ev(dir, payload, name = 'e.json') {
+  const f = join(dir, name);
+  writeFileSync(f, JSON.stringify({ client_payload: payload }));
+  return f;
 }
+const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
+const tmp = () => mkdtempSync(join(tmpdir(), 'ingest-'));
 
-test('CLI waiting then complete', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ingest-'));
-  const r0 = runCli(mk({ part: 0, parts: 2, rows: [rows[0]] }), dir, 'e0.json');
-  assert.equal(r0.status, 0);
-  assert.equal(r0.stdout.trim(), 'waiting');
-  assert.ok(existsSync(join(dir, 'inbox', 'part-0.json')));
-  assert.ok(!existsSync(join(dir, 'data.json')));
-  const r1 = runCli(mk({ part: 1, parts: 2, rows: [rows[1]] }), dir, 'e1.json');
-  assert.equal(r1.status, 0);
-  assert.equal(r1.stdout.trim(), 'complete');
-  const doc = JSON.parse(readFileSync(join(dir, 'data.json'), 'utf8'));
+test('store then assemble: waiting then complete', () => {
+  const dir = tmp(); const inbox = join(dir, 'inbox'); const out = join(dir, 'data.json');
+  const s0 = run('store', ev(dir, mk({ part: 0, parts: 2, rows: [rows[0]] })), inbox);
+  assert.equal(s0.status, 0);
+  assert.equal(s0.stdout.trim(), `stored ${B}`);
+  assert.equal(run('assemble', inbox, B, out).stdout.trim(), 'waiting');
+  assert.ok(!existsSync(out));
+  run('store', ev(dir, mk({ part: 1, parts: 2, rows: [rows[1]] })), inbox);
+  const a = run('assemble', inbox, B, out);
+  assert.equal(a.status, 0);
+  assert.equal(a.stdout.trim(), 'complete');
+  const doc = JSON.parse(readFileSync(out, 'utf8'));
   assert.deepEqual(validate(doc, allow), []);
   assert.equal(doc.generated_at, B);
   assert.equal(doc.rows.length, 2);
 });
 
-test('CLI rejects CA without leaking it', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ingest-'));
-  const r = runCli(mk({ rows: [{ ref: '20012345678' }] }), dir, 'e.json');
-  assert.equal(r.status, 1);
-  assert.ok(!r.stdout.includes('20012345678'));
-  assert.ok(!r.stderr.includes('20012345678'));
-  assert.ok(!existsSync(join(dir, 'inbox')));
-  assert.ok(!existsSync(join(dir, 'data.json')));
+test('parts stored in separate inboxes then merged assemble complete', () => {
+  const a = tmp(); const b = tmp(); const m = tmp(); const out = join(m, 'data.json');
+  run('store', ev(a, mk({ part: 0, parts: 2, rows: [rows[0]] })), join(a, 'inbox'));
+  run('store', ev(b, mk({ part: 1, parts: 2, rows: [rows[1]] })), join(b, 'inbox'));
+  mkdirSync(join(m, 'inbox'));
+  copyFileSync(join(a, 'inbox', 'part-0.json'), join(m, 'inbox', 'part-0.json'));
+  copyFileSync(join(b, 'inbox', 'part-1.json'), join(m, 'inbox', 'part-1.json'));
+  assert.equal(run('assemble', join(m, 'inbox'), B, out).stdout.trim(), 'complete');
+  assert.deepEqual(validate(JSON.parse(readFileSync(out, 'utf8')), allow), []);
+});
+
+test('assemble returns null when parts disagree on count', () => {
+  assert.equal(assemble([mk({ part: 0, parts: 2 }), mk({ part: 1, parts: 3 })], B), null);
+});
+
+test('stale part from older longer batch is ignored', () => {
+  const old = '2026-12-18T03:00:00Z';
+  const parts = [mk({ batch: old, part: 3, parts: 4 }), mk({ part: 0, parts: 2 }), mk({ part: 1, parts: 2 })];
+  assert.equal(assemble(parts, B).rows.length, 4);
+});
+
+test('assemble prints stale when data.json is newer', () => {
+  const dir = tmp(); const inbox = join(dir, 'inbox'); const out = join(dir, 'data.json');
+  const old = '2026-12-18T03:00:00Z';
+  run('store', ev(dir, mk({ batch: old })), inbox);
+  writeFileSync(out, JSON.stringify({ schema_version: 1, generated_at: B, rows: [] }));
+  const before = readFileSync(out, 'utf8');
+  assert.equal(run('assemble', inbox, old, out).stdout.trim(), 'stale');
+  assert.equal(readFileSync(out, 'utf8'), before);
+});
+
+test('store skips older batch over newer part file', () => {
+  const dir = tmp(); const inbox = join(dir, 'inbox');
+  run('store', ev(dir, mk()), inbox);
+  const before = readFileSync(join(inbox, 'part-0.json'), 'utf8');
+  const r = run('store', ev(dir, mk({ batch: '2026-12-18T03:00:00Z', rows: [rows[2]] })), inbox);
+  assert.equal(r.stdout.trim(), 'stale');
+  assert.equal(readFileSync(join(inbox, 'part-0.json'), 'utf8'), before);
+});
+
+test('rejected part leaves inbox unchanged and leaks nothing', () => {
+  const dir = tmp(); const inbox = join(dir, 'inbox');
+  run('store', ev(dir, mk()), inbox);
+  const before = readFileSync(join(inbox, 'part-0.json'), 'utf8');
+  const cases = [
+    mk({ rows: [{ ref: '20012345678' }] }),
+    mk({ rows: [{ ref: 'x', '20012345678evil': 1 }] }),
+    mk({ rows: [{ ref: 'x', branch_name: '081-234-5678' }] }),
+  ];
+  for (const c of cases) {
+    const r = run('store', ev(dir, c), inbox);
+    assert.equal(r.status, 1);
+    for (const s of [r.stdout, r.stderr]) { assert.ok(!s.includes('20012345678')); assert.ok(!s.includes('evil')); assert.ok(!s.includes('081-234-5678')); }
+  }
+  assert.equal(readFileSync(join(inbox, 'part-0.json'), 'utf8'), before);
+  const fresh = tmp();
+  run('store', ev(fresh, cases[0]), join(fresh, 'inbox'));
+  assert.ok(!existsSync(join(fresh, 'inbox')));
 });
