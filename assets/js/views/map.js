@@ -8,16 +8,13 @@ export { popupHtml };
 
 let map = null;
 
-const hasCoord = (r) => r.lat != null && r.lng != null;
 
 export function render(state, route) {
   const f = route?.filters ?? {};
   const items = applyFilters(state.rows, f, state.today);
-  const missing = items.filter((r) => !hasCoord(r)).length;
   return html`<div class="mp-page">
 <section class="card ls-filters">${chipsTpl(state.rows, f)}</section>
-${items.length ? html`${missing > 0 ? html`<div class="lbl mp-missing">ไม่มีพิกัด ${missing} สาขา</div>` : ''}
-<div class="mp-wrap card">
+${items.length ? html`<div class="mp-wrap card">
   <div id="map" class="mp-map" role="region" aria-label="แผนที่สาขา"></div>
   ${yearChipsTpl(state, route, 'map')}
 </div>`

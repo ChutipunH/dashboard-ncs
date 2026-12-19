@@ -15,8 +15,8 @@ const khet0 = byKhet(rows)[0].khet;
 
 test('overview basics', () => {
   const out = String(render(state, route()));
-  assert.match(out, /เก็บแล้ว/); assert.match(out, /รอชำระ/); assert.match(out, /ยังไม่ออกบิล/);
-  assert.match(out, /ปริมาณงานแยกเขต/); assert.match(out, /ใกล้ครบกำหนด/);
+  assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/); assert.match(out, /ยังไม่ออกบิล/);
+  assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /ใกล้ครบกำหนด/);
   assert.ok(out.includes(`href="${esc(buildHash('list', { group: 'pending' }))}"`));
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
@@ -56,12 +56,23 @@ const khetsInOrder = (out) => [...out.matchAll(/data-khet="([^"]*)"/g)].map((m) 
 
 test('overview hero is collected revenue with year label', () => {
   const out = String(render(state, route()));
-  assert.match(out, /รายได้ที่เก็บเงินแล้ว \(ทุกปี\)/);
+  assert.match(out, />รายได้รวม</);
   assert.ok(out.includes(`>${baht(Math.round(coll.collected))}<`));
   assert.match(out, /จากมูลค่างานทั้งหมด/);
   assert.ok(out.includes(Math.round((coll.collected / coll.total) * 100) + '%'));
   const y = String(render(state, route({ year: '2026' })));
-  assert.match(y, /\(งานปี 2569\)/);
+  assert.match(y, />รายได้รวม ปี 2569</);
+});
+
+test('overview: declutter, map tag hidden until a khet is chosen', () => {
+  for (const o of [String(render(state, route())), String(render(state, route({ year: '2026' })))]) {
+    for (const w of ['ไม่มีพิกัด', 'ทุกเขต', 'เก็บเงินแล้ว', 'เก็บแล้ว']) assert.ok(!o.includes(w), w);
+    assert.match(o, /class="ov-maptag"[^>]*hidden/);
+  }
+  const k = String(render(state, route({ khet: khet0 })));
+  assert.doesNotMatch(k, /class="ov-maptag"[^>]*hidden/);
+  assert.ok(k.includes('ดูรายการ'));
+  assert.doesNotMatch(k, /ไม่มีพิกัด/);
 });
 
 test('overview khet columns: fixed order, region names, others last', () => {
@@ -70,7 +81,8 @@ test('overview khet columns: fixed order, region names, others last', () => {
   const fixed = ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.'].flatMap((p) => [1, 2, 3].map((n) => p + n));
   assert.deepEqual(order.slice(0, 12), fixed);
   assert.ok(order.length > 12, 'fixture khets follow as others');
-  for (const w of ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'กลาง', 'ใต้']) assert.ok(out.includes(w), w);
+  for (const w of ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'กลาง', 'ใต้']) assert.ok(!out.includes(w), w);
+  for (const p of ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.']) assert.ok(out.includes(`<div class="ov-grp-lb">${p}</div>`), p);
   assert.match(out, /class="ov-col[^"]*"[^>]*aria-label="กฟน\.1: คงค้าง 0, ระหว่างเก็บเงิน 0, เก็บเงินครบ 0, รวม 0"/);
 });
 

@@ -8,7 +8,7 @@ import { createThaiMap, loadOutline } from './thmap.js';
 const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
 const MONEY = [
-  ['collected', 'เก็บแล้ว', COLORS.done],
+  ['collected', 'รับชำระแล้ว', COLORS.done],
   ['awaiting', 'รอชำระ', COLORS.collecting],
   ['unbilled', 'ยังไม่ออกบิล', COLORS.pending],
 ];
@@ -31,7 +31,7 @@ function gauge(money) {
     return arc;
   });
   return html`<div class="ov-gauge"><svg width="128" height="128" viewBox="0 0 128 128" aria-hidden="true"><circle r="${R}" cx="64" cy="64" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>${arcs}</svg>
-    <div class="ov-gc"><div><b>${pct}%</b><span>เก็บเงินแล้ว</span></div></div></div>`;
+    <div class="ov-gc"><div><b>${pct}%</b><span>รับชำระแล้ว</span></div></div></div>`;
 }
 
 function dueTag(row, today) {
@@ -65,29 +65,28 @@ export function render(state, route) {
   const max = Math.max(1, ...groups.flatMap((g) => g.cols.map((c) => c.count)));
   const nCols = groups.reduce((n, g) => n + g.cols.length, 0);
   const soon = upcoming(rows, today, 5);
-  const noCoord = rows.filter((r) => r.lat == null || r.lng == null).length;
-  const yearLabel = f.year ? `(งานปี ${Number(f.year) + 543})` : '(ทุกปี)';
+  const revTitle = f.year ? `รายได้รวม ปี ${Number(f.year) + 543}` : 'รายได้รวม';
   let idx = 0;
 
   return html`<div class="ov-page">
 <section class="card ov-mapcard ov-intro"><div class="ov-mapbox"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
   ${yearChipsTpl(state, route, 'overview')}
-  <div class="ov-maptag"><span id="ov-mapk">${f.khet || 'ทุกเขต'}</span> · ไม่มีพิกัด <b>${noCoord}</b> สาขา <a id="ov-maplink" href="${buildHash('list', scope)}" hidden>ดูรายการ</a></div></div></section>
+  <div class="ov-maptag"${f.khet ? '' : ' hidden'}><span id="ov-mapk">${f.khet || ''}</span> · <a id="ov-maplink" href="${buildHash('list', scope)}">ดูรายการ</a></div></div></section>
 <div class="ov-side">
 <section class="card ov-rev ov-hop" style="--d:1">
-  <div><div class="lbl">รายได้ที่เก็บเงินแล้ว ${yearLabel}</div>
+  <div><div class="lbl">${revTitle}</div>
     <div class="ov-hero" id="ov-hero">${full(money.collected)}</div>
     <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${rows.length} สาขา</div></div>
   ${gauge(money)}
   <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>`)}</div>
 </section>
-<section class="card ov-khetcard ov-hop" style="--d:2">
-  <div class="ov-khead"><h2 class="ov-h">ปริมาณงานแยกเขต (สาขา)</h2>
+<section class="card ov-khetcard ov-hop" style="--d:2" aria-label="ปริมาณงานแยกเขต">
+  <div class="ov-khead">
     <div class="ov-kleg">${['pending', 'collecting', 'done'].map((g) => html`<span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span>`)}</div></div>
   <div class="ov-cols">${groups.map((g) => html`<div class="ov-grp" style="--n:${g.cols.length}">
     <div class="ov-grp-cols">${g.cols.map((c) => column(c, max, idx++, nCols))}</div>
     <div class="ov-col-lb">${g.cols.map((c) => html`<span>${c.short}</span>`)}</div>
-    <div class="ov-grp-lb">${g.prefix}${g.name ? html`<small>${g.name}</small>` : ''}</div></div>`)}</div>
+    <div class="ov-grp-lb">${g.prefix}</div></div>`)}</div>
 </section>
 </div>
 <div class="ov-statwrap">
@@ -137,16 +136,18 @@ export async function mount(root, state, route) {
   const cols = [...root.querySelectorAll('.ov-col')];
   const tag = root.querySelector('#ov-mapk');
   const link = root.querySelector('#ov-maplink');
-  const baseLabel = f.khet || 'ทุกเขต';
+  const tagBox = root.querySelector('.ov-maptag');
+  const baseLabel = f.khet || '';
   let sel = null;
   const apply = () => {
     for (const c of cols) {
       c.classList.toggle('sel', !!sel && c.dataset.khet === sel);
       c.classList.toggle('dim', !!sel && c.dataset.khet !== sel);
     }
-    if (tag) tag.textContent = sel || baseLabel;
+    const shown = sel || baseLabel;
+    if (tag) tag.textContent = shown;
+    if (tagBox) tagBox.hidden = !shown;
     if (link) {
-      link.hidden = !sel;
       if (sel) link.setAttribute('href', buildHash('list', { ...(f.year ? { year: f.year } : {}), khet: sel }));
     }
     mapInst?.focusKhet(sel);

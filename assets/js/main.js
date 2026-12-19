@@ -1,4 +1,4 @@
-import { normalizeRows, todayBangkok, isStale } from './data.js';
+import { normalizeRows, todayBangkok } from './data.js';
 import { parseHash } from './filters.js';
 import { html } from './html.js';
 import { headerTpl, tabsTpl } from './views/header.js';
@@ -38,14 +38,15 @@ async function load() {
   render();
 }
 
+function renderHeader() {
+  $('hd').innerHTML = headerTpl(parseHash(location.hash), { status, ...state, now: Date.now() });
+}
+
 export function render() {
   const route = parseHash(location.hash);
-  $('hd').innerHTML = headerTpl(route, { status, ...state });
+  renderHeader();
   $('tabbar').innerHTML = tabsTpl(route);
   const app = $('app');
-  const banner = $('banner');
-  banner.innerHTML = status === 'ready' && isStale(state.generatedAt, Date.now())
-    ? html`<div class="card banner" role="status">ข้อมูลอาจไม่เป็นปัจจุบัน</div>` : '';
 
   if (currentView?.unmount) currentView.unmount();
   currentView = null;
@@ -69,4 +70,5 @@ $('app').addEventListener('click', (e) => {
   if (e.target.closest('#retry')) load();
 });
 window.addEventListener('hashchange', render);
+setInterval(renderHeader, 60000);
 load();

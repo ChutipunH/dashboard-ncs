@@ -77,3 +77,9 @@ test('list: year select in chip row reflects route', async () => {
   assert.match(o, /<option value="2026" selected>2569<\/option>/);
   assert.match(o, /<option value="2025" >2568<\/option>/);
 });
+
+test('detail: collected badge reads รับชำระแล้ว', () => {
+  const all = rows.map((r) => String(detailView.render(state, parseHash('#/job/' + encodeURIComponent(r.id)))));
+  assert.ok(all.some((o) => o.includes('รับชำระแล้ว')));
+  assert.ok(all.every((o) => !o.includes('เก็บแล้ว')));
+});

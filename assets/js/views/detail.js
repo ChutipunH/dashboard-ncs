@@ -4,7 +4,7 @@ import { buildHash } from '../filters.js';
 import { GROUP_LABEL, statusGroup, itemBucket, extraBucket } from '../rules.js';
 
 const ITEMS = [['y1', 'Y1 งานมิเตอร์'], ['y2', 'Y2 ก่อสร้าง/หม้อแปลง'], ['y3', 'Y3 บริการอื่น ๆ'], ['extra', 'งานเพิ่ม']];
-const BUCKET = { collected: ['เก็บแล้ว', 'done'], awaiting: ['รอชำระ', 'collecting'], unbilled: ['ยังไม่ออกบิล', 'pending'] };
+const BUCKET = { collected: ['รับชำระแล้ว', 'done'], awaiting: ['รอชำระ', 'collecting'], unbilled: ['ยังไม่ออกบิล', 'pending'] };
 const DASH = '–';
 
 const dateOr = (d) => (d ? thaiDate(d) : DASH);

@@ -30,3 +30,14 @@ test('header: loading state still shows title', () => {
   const o = hdr('#/', { ...ctx, status: 'loading' });
   assert.match(o, /NCS Dashboard/);
 });
+
+test('header: live status light', () => {
+  const now = Date.parse('2026-12-19T01:30:00Z');
+  const ok = hdr('#/', { ...ctx, now });
+  assert.match(ok, /<span class="live ok" role="status"><i><\/i>ออนไลน์<\/span>/);
+  const old = hdr('#/', { ...ctx, now: Date.parse('2026-12-19T03:00:00Z') });
+  assert.match(old, /<span class="live down" role="status"><i><\/i>ข้อมูลไม่อัปเดต<\/span>/);
+  const err = hdr('#/', { status: 'error', rows: [], generatedAt: '', today: '', now });
+  assert.match(err, /<span class="live down" role="status"><i><\/i>เชื่อมต่อไม่ได้<\/span>/);
+  assert.doesNotMatch(hdr('#/', { ...ctx, status: 'loading', now }), /class="live/);
+});

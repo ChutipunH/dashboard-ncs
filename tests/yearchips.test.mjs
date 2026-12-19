@@ -28,10 +28,7 @@ test('yearchips: year=2026 marks 2569 on, hrefs keep khet and target the view', 
   assert.doesNotMatch(o.match(/<a[^>]*>ทั้งหมด</)[0], /year=/);
 });
 
-test('yearchips: hint with undated count only when a year is selected', () => {
-  const n = rows.filter((r) => jobYear(r) === null).length;
-  assert.ok(n > 0);
-  assert.ok(yc('#/?year=2026').includes(`ไม่รวม ${n} สาขาที่ไม่มีวันเริ่มงาน`));
-  const dated = { ...state, rows: rows.filter((r) => jobYear(r) !== null) };
-  assert.doesNotMatch(yc('#/?year=2026', 'overview', dated), /ไม่รวม/);
+test('yearchips: no undated-count hint', () => {
+  assert.ok(rows.some((r) => jobYear(r) === null));
+  assert.doesNotMatch(yc('#/?year=2026'), /ไม่รวม|hint/);
 });

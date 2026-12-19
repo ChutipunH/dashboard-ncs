@@ -11,23 +11,11 @@ const state = { rows, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' }
 const noCoord = (rs) => rs.filter((r) => r.lat == null || r.lng == null).length;
 const out = (hash, st = state) => String(mapView.render(st, parseHash(hash)));
 
-test('map: container and no-coords count from fixture', () => {
+test('map: container, no no-coords line', () => {
   const o = out('#/map');
   assert.match(o, /id="map"/);
-  const n = noCoord(rows);
-  assert.ok(n > 0, 'fixture should have rows without coords');
-  assert.ok(o.includes(`ไม่มีพิกัด ${n} สาขา`));
-});
-
-test('map: count changes under khet filter', () => {
-  const row = rows.find((r) => r.khet && noCoord(applyFilters(rows, { khet: r.khet }, state.today)) !== noCoord(rows));
-  assert.ok(row, 'fixture needs a khet whose no-coords count differs from the total');
-  const khet = row.khet;
-  const n = noCoord(applyFilters(rows, { khet }, state.today));
-  const o = out('#/map?khet=' + encodeURIComponent(khet));
-  if (n > 0) assert.ok(o.includes(`ไม่มีพิกัด ${n} สาขา`));
-  else assert.doesNotMatch(o, /ไม่มีพิกัด/);
-  assert.ok(!o.includes(`ไม่มีพิกัด ${noCoord(rows)} สาขา`));
+  assert.ok(noCoord(rows) > 0, 'fixture should have rows without coords');
+  assert.doesNotMatch(o, /ไม่มีพิกัด/);
 });
 
 test('map: no-coords line hidden when 0', () => {
