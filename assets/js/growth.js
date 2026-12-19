@@ -1,0 +1,65 @@
+import { itemBucket } from './rules.js';
+
+const REGION_KEYS = ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.'];
+const OTHER = 'อื่น ๆ';
+const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+const ymOf = (d) => (d ? String(d).slice(0, 7) : null);
+
+export function monthsBetween(a, b) {
+  const out = [];
+  let [y, m] = a.split('-').map(Number);
+  const [by, bm] = b.split('-').map(Number);
+  while (y < by || (y === by && m <= bm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+
+export function thaiMonth(ym, long = false) {
+  const [y, m] = ym.split('-').map(Number);
+  return `${MON[m - 1]} ${long ? y + 543 : String(y + 543).slice(2)}`;
+}
+
+export function growthSeries(rows, metric, today) {
+  const pts = [];
+  for (const r of rows) {
+    const p4 = String(r.khet ?? '').slice(0, 4);
+    const reg = REGION_KEYS.includes(p4) ? p4 : OTHER;
+    if (metric === 'count') {
+      const ym = ymOf(r.startDate);
+      if (ym) pts.push([ym, reg, 1]);
+    } else {
+      for (const k of ['y1', 'y2', 'y3']) {
+        const amt = Number(r.amounts?.[k]);
+        if (itemBucket(r.st?.[k]) === 'collected' && r.pay?.[k] && Number.isFinite(amt)) pts.push([ymOf(r.pay[k]), reg, amt]);
+      }
+    }
+  }
+  if (!pts.length) return null;
+  const yms = pts.map((p) => p[0]).sort();
+  const months = monthsBetween(yms[0], [ymOf(today), yms.at(-1)].sort().at(-1));
+  const byRegion = Object.fromEntries([...REGION_KEYS, OTHER].map((k) => [k, months.map(() => 0)]));
+  for (const [ym, reg, v] of pts) byRegion[reg][months.indexOf(ym)] += v;
+  const total = months.map((_, i) => Object.values(byRegion).reduce((n, a) => n + a[i], 0));
+  const cum = [];
+  total.reduce((acc, v, i) => (cum[i] = acc + v), 0);
+  return { months, byRegion, total, cum };
+}
+
+export function growthCompare(series, i, mode) {
+  const baseIndex = mode === 'first' ? 0 : i - 1;
+  const cur = series.total[i];
+  const cum = series.cum[i];
+  const has = baseIndex >= 0;
+  const base = has ? series.total[baseIndex] : null;
+  const cumBase = has ? series.cum[baseIndex] : null;
+  return {
+    cur, baseIndex, base,
+    diff: has ? cur - base : null,
+    pct: has && base ? ((cur - base) / base) * 100 : null,
+    cum, cumBase,
+    cumPct: has && cumBase ? ((cum - cumBase) / cumBase) * 100 : null,
+  };
+}

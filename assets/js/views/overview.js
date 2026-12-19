@@ -3,6 +3,7 @@ import { baht } from '../format.js';
 import { buildHash, applyFilters } from '../filters.js';
 import { GROUP_LABEL, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
+import { mountGrowth } from './growth.js';
 import { createThaiMap, loadOutline, loadKhets } from './thmap.js';
 
 const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
@@ -96,7 +97,7 @@ export function row2Tpl(scoped, f = {}, today) {
   <section class="ov-status">
     ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span>`))}
   </section>
-  ${counts.unknown > 0 ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} สาขา`) : ''}
+  ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} สาขา`) : ''}
 </div>
 <section class="card ov-duecard ov-hop" style="--d:6">
   <h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด${kSuffix(f)}</h2>
@@ -147,12 +148,14 @@ export function render(state, route) {
   <input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อหรือรหัสสาขา" placeholder="ค้นหาชื่อหรือรหัสสาขา" value="${f.q || ''}" autocomplete="off">
   <div id="ov-jobsbody">${jobsTpl(scoped, f, today)}</div>
 </section>
+<section class="card ov-growth" id="ov-growth" aria-label="การเติบโตรายเดือน"></section>
 </div>`;
 }
 
 let mapInst = null;
 let unbind = null;
 let raf = 0;
+let growth = null;
 let gen = 0;
 
 export async function mount(root, state, route) {
@@ -179,6 +182,9 @@ export async function mount(root, state, route) {
 
   const $ = (id) => root.querySelector(id);
   const sync = () => history.replaceState(null, '', buildHash('overview', cur));
+  growth?.destroy(); growth = null;
+  const gEl = $('#ov-growth');
+  if (gEl) growth = mountGrowth(gEl, () => ({ rows: scopeRows(state.rows, cur, today), khet: cur.khet || null }), today);
   const setHtml = (el, tpl) => { if (el) el.innerHTML = String(tpl); };
   const update = ({ all = true } = {}) => {
     page?.classList.add('ov-live'); // stop the entrance animation replaying on in-place updates
@@ -191,6 +197,7 @@ export async function mount(root, state, route) {
       const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
       const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
       setHtml($('#ov-years'), yearChipsTpl(state, { filters: cur }, 'overview'));
+      growth?.update();
     }
     setHtml($('#ov-jobsbody'), jobsTpl(scoped, cur, today));
   };
@@ -235,6 +242,7 @@ export async function mount(root, state, route) {
 export function unmount() {
   gen++;
   unbind?.(); unbind = null;
+  growth?.destroy(); growth = null;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
   if (mapInst) { mapInst.destroy(); mapInst = null; }
 }

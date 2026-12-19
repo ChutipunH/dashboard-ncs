@@ -1,0 +1,163 @@
+import { html, raw } from '../html.js';
+import { esc, baht } from '../format.js';
+import { thaiMonth, growthSeries, growthCompare } from '../growth.js';
+
+export const REGION_COLORS = [['กฟน.', '#338ced'], ['กฟฉ.', '#e76624'], ['กฟก.', '#9887ef'], ['กฟต.', '#0aac23'], ['อื่น ๆ', '#9aa3c7']];
+const KHET_COLOR = '#82ece4';
+const BAR_H = 220, LINE_H = 160, PL = 46, PR = 8;
+
+const nice = (v) => {
+  if (v <= 0) return 1;
+  const e = 10 ** Math.floor(Math.log10(v)); const f = v / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
+};
+const short = (v, metric) => (metric === 'count' ? String(v)
+  : v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)} ล.` : v >= 1e3 ? `${Math.round(v / 1e3)} พ.` : String(Math.round(v)));
+const fmtV = (v, metric) => (metric === 'count' ? `${v} งาน` : baht(Math.round(v)));
+const fmtD = (d, metric) => (d > 0 ? '+' : d < 0 ? '−' : '±') + (metric === 'count' ? `${Math.abs(d)} งาน` : baht(Math.abs(Math.round(d))));
+const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+const arrow = (v) => (v > 0 ? '▲' : v < 0 ? '▼' : '');
+const pctTxt = (p) => `${p > 0 ? '+' : ''}${p.toFixed(0)}%`;
+
+export function selectedIndex(series, month) {
+  const i = series.months.indexOf(month);
+  return i >= 0 ? i : series.months.length - 1;
+}
+
+function barsSvg(s, ui, sel) {
+  const W = ui.width, n = s.months.length, bw = (W - PL - PR) / n;
+  const T = 18, B = 26, max = nice(Math.max(...s.total));
+  const y = (v) => T + (BAR_H - T - B) * (1 - v / max);
+  const regs = ui.khet ? [['', KHET_COLOR]] : REGION_COLORS;
+  const grid = [0, max / 2, max].map((t) => html`<line class="grid" x1="${PL}" x2="${W - PR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${PL - 6}" y="${y(t) + 4}" text-anchor="end">${short(t, ui.metric)}</text>`);
+  const bars = s.months.map((m, i) => {
+    const x = PL + i * bw, w = Math.min(bw * 0.62, 46), cx = x + (bw - w) / 2;
+    let acc = 0;
+    const parts = regs.map(([k, c]) => {
+      const v = ui.khet ? s.total[i] : s.byRegion[k][i];
+      if (!v) return '';
+      const y0 = y(acc), y1 = y(acc + v);
+      acc += v;
+      return html`<rect x="${cx}" y="${y1}" width="${w}" height="${Math.max(y0 - y1 - 2, 1)}" fill="${c}" rx="${acc === s.total[i] ? 4 : 0}"/>`;
+    });
+    return html`<g class="bar-g" data-i="${i}" opacity="${i === sel ? 1 : 0.7}"><rect class="hit" x="${x}" y="${T}" width="${bw}" height="${BAR_H - T - B}"/>${parts}
+      ${s.total[i] ? html`<text class="vlab" x="${cx + w / 2}" y="${y(s.total[i]) - 5}" text-anchor="middle">${short(s.total[i], ui.metric)}</text>` : ''}
+      <text class="axis${i === sel ? ' selm' : ''}" x="${x + bw / 2}" y="${BAR_H - 8}" text-anchor="middle">${thaiMonth(m)}</text></g>`;
+  });
+  return html`<svg viewBox="0 0 ${W} ${BAR_H}" height="${BAR_H}" role="img" aria-label="กราฟแท่งรายเดือน">${grid}${bars}</svg>`;
+}
+
+function lineSvg(s, ui, sel) {
+  const W = ui.width, n = s.months.length, bw = (W - PL - PR) / n;
+  const T = 16, B = 26, max = nice(s.cum.at(-1));
+  const x = (i) => PL + i * bw + bw / 2, y = (v) => T + (LINE_H - T - B) * (1 - v / max);
+  const path = s.cum.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const area = `${path}L${x(n - 1).toFixed(1)} ${y(0).toFixed(1)}L${x(0).toFixed(1)} ${y(0).toFixed(1)}Z`;
+  const grid = [0, max / 2, max].map((t) => html`<line class="grid" x1="${PL}" x2="${W - PR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${PL - 6}" y="${y(t) + 4}" text-anchor="end">${short(t, ui.metric)}</text>`);
+  const pts = s.cum.map((v, i) => html`<g class="bar-g" data-i="${i}"><rect class="hit" x="${PL + i * bw}" y="${T}" width="${bw}" height="${LINE_H - T - B}"/>
+    <circle cx="${x(i)}" cy="${y(v)}" r="${i === sel ? 6 : 4}" fill="${i === sel ? KHET_COLOR : '#0c1b1f'}" stroke="${KHET_COLOR}" stroke-width="2"/>
+    ${i === sel || i === n - 1 ? html`<text class="vlab" x="${x(i)}" y="${y(v) - 10}" text-anchor="middle">${short(v, ui.metric)}</text>` : ''}
+    <text class="axis${i === sel ? ' selm' : ''}" x="${x(i)}" y="${LINE_H - 8}" text-anchor="middle">${thaiMonth(s.months[i])}</text></g>`);
+  return html`<svg viewBox="0 0 ${W} ${LINE_H}" height="${LINE_H}" role="img" aria-label="กราฟเส้นยอดสะสม"><defs><linearGradient id="gr-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${KHET_COLOR}" stop-opacity=".28"/><stop offset="1" stop-color="${KHET_COLOR}" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#gr-area)"/><path d="${path}" fill="none" stroke="${KHET_COLOR}" stroke-width="2"/>${pts}</svg>`;
+}
+
+function head(s, ui, sel) {
+  const on = (cond) => (cond ? 'on' : '');
+  return html`<div class="g-head"><h2>การเติบโตรายเดือน${ui.khet ? ` · ${ui.khet}` : ''}</h2>
+    <div class="g-tools">
+      <div class="seg" data-seg="metric"><button type="button" data-v="count" class="${on(ui.metric === 'count')}" aria-pressed="${ui.metric === 'count'}">จำนวนงานใหม่</button><button type="button" data-v="money" class="${on(ui.metric === 'money')}" aria-pressed="${ui.metric === 'money'}">ยอดรับชำระ</button></div>
+      ${s ? html`<select id="g-month" aria-label="เดือน">${s.months.map((m, i) => html`<option value="${m}"${i === sel ? raw(' selected') : ''}>${thaiMonth(m, true)}</option>`)}</select>` : ''}
+      <div class="seg" data-seg="cmp"><button type="button" data-v="prev" class="${on(ui.cmp === 'prev')}" aria-pressed="${ui.cmp === 'prev'}">เทียบเดือนก่อน</button><button type="button" data-v="first" class="${on(ui.cmp === 'first')}" aria-pressed="${ui.cmp === 'first'}">เทียบเดือนแรก</button></div>
+    </div></div>`;
+}
+
+export function growthTpl(series, ui) {
+  if (!series) return html`${head(null, ui, -1)}<div class="g-empty">ยังไม่มีข้อมูล</div>`;
+  const sel = selectedIndex(series, ui.month);
+  const month = series.months[sel];
+  const c = growthCompare(series, sel, ui.cmp);
+  const { metric } = ui;
+  const cmpName = c.baseIndex >= 0 ? thaiMonth(series.months[c.baseIndex]) : '—';
+  const partial = month === String(ui.today).slice(0, 7);
+  const baseNote = c.base === null ? 'ไม่มีเดือนก่อนหน้า' : c.pct === null ? 'เดือนที่เทียบเป็น 0' : `${pctTxt(c.pct)} · จาก ${fmtV(c.base, metric)}`;
+  return html`${head(series, ui, sel)}
+  <div class="g-kpi">
+    <div class="kpi"><span>${metric === 'count' ? 'งานใหม่' : 'รับชำระ'} ${thaiMonth(month, true)}</span><b>${fmtV(c.cur, metric)}</b><small>${metric === 'count' ? 'นับจากวันเริ่มงาน' : 'นับจากวันที่รับชำระแต่ละงวด'}</small>${partial ? html`<div class="partial">เดือนนี้ยังไม่จบ (ข้อมูลถึงวันที่ ${Number(String(ui.today).slice(8, 10))})</div>` : ''}</div>
+    <div class="kpi"><span>เทียบกับ ${cmpName}</span><b class="${cls(c.diff)}">${c.diff === null ? '—' : `${arrow(c.diff)} ${fmtD(c.diff, metric)}`}</b><small>${baseNote}</small></div>
+    <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${cmpName}`}</small></div>
+  </div>
+  ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
+  <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
+    <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>`;
+}
+
+function tipHtml(series, ui, kind, i) {
+  const m = thaiMonth(series.months[i], true);
+  if (kind === 'line') {
+    return html`<b>สะสมถึง ${m}</b><div><span>เดือนนี้</span><b>${fmtV(series.total[i], ui.metric)}</b></div><div><span>สะสม</span><b>${fmtV(series.cum[i], ui.metric)}</b></div>`;
+  }
+  const regs = ui.khet ? [] : REGION_COLORS.filter(([k]) => series.byRegion[k][i]);
+  return html`<b>${m}</b>${regs.map(([k, c]) => html`<div><span><i style="background:${c}"></i>${k}</span><b>${short(series.byRegion[k][i], ui.metric)}</b></div>`)}<div><span>รวม</span><b>${fmtV(series.total[i], ui.metric)}</b></div>`;
+}
+
+export function mountGrowth(el, getRows, today) {
+  const ui = { metric: 'count', cmp: 'prev', month: null, khet: null, today, width: 800 };
+  let series = null;
+  let ro = null;
+  const tip = document.createElement('div');
+  tip.className = 'g-tip';
+  tip.hidden = true;
+  document.body.append(tip);
+  const hide = () => { tip.hidden = true; };
+
+  const render = () => {
+    const { rows, khet } = getRows();
+    ui.khet = khet || null;
+    ui.width = Math.max(el.clientWidth - 36, 280) || 800;
+    series = growthSeries(rows, ui.metric, today);
+    el.innerHTML = String(growthTpl(series, ui));
+    hide();
+  };
+  const fresh = () => { ui.month = null; render(); };
+
+  const onClick = (e) => {
+    const b = e.target.closest('.seg button');
+    if (b && el.contains(b)) {
+      if (b.parentElement.dataset.seg === 'metric') { ui.metric = b.dataset.v; fresh(); } else { ui.cmp = b.dataset.v; render(); }
+      return;
+    }
+    const g = e.target.closest('.bar-g');
+    if (g && series && el.contains(g)) { ui.month = series.months[+g.dataset.i]; render(); }
+  };
+  const onChange = (e) => { if (e.target.id === 'g-month') { ui.month = e.target.value; render(); } };
+  const onMove = (e) => {
+    const g = e.target.closest?.('.bar-g');
+    if (!g || !series || !el.contains(g)) { hide(); return; }
+    const kind = g.closest('#g-line') ? 'line' : 'bar';
+    tip.innerHTML = String(tipHtml(series, ui, kind, +g.dataset.i));
+    tip.hidden = false;
+    tip.style.left = `${Math.max(4, Math.min(e.clientX + 14, innerWidth - 220))}px`;
+    tip.style.top = `${e.clientY + 14}px`;
+  };
+  el.addEventListener('click', onClick);
+  el.addEventListener('change', onChange);
+  el.addEventListener('mousemove', onMove);
+  el.addEventListener('mouseleave', hide);
+  if (typeof ResizeObserver === 'function') {
+    let last = el.clientWidth;
+    ro = new ResizeObserver(() => { if (el.clientWidth !== last) { last = el.clientWidth; render(); } });
+    ro.observe(el);
+  }
+  render();
+  return {
+    update: () => { ui.month = null; render(); },
+    destroy: () => {
+      ro?.disconnect();
+      el.removeEventListener('click', onClick);
+      el.removeEventListener('change', onChange);
+      el.removeEventListener('mousemove', onMove);
+      el.removeEventListener('mouseleave', hide);
+      tip.remove();
+    },
+  };
+}
