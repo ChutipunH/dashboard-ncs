@@ -159,5 +159,9 @@ body{background:var(--bg);color:#fff;font-family:'IBM Plex Sans Thai',system-ui,
   .ls-search{width:280px;flex:none}
   .ls-items{grid-template-columns:1fr 1fr}
   .dt-page{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}
-  .dt-col{display:flex;flex-direction:column;min-width:0}
+  .dt-head{grid-column:1/-1}
+  .dt-col{display:flex;flex-direction:column;min-width:0;grid-row:2}
+  .dt-b{grid-column:1}
+  .dt-a{grid-column:2}
+  .dt-col>:last-child{margin-bottom:0}
 }

@@ -47,7 +47,7 @@ export function render(state, route) {
   <div class="dt-title"><h2>${row.branchName}</h2><div class="lbl">${row.branchCode} · ${row.responsiblePea ?? DASH}</div></div>
   <span class="badge st-${g}">${GROUP_LABEL[g]}</span>
 </div>
-<div class="dt-col">
+<div class="dt-col dt-a">
 <section class="card"><h3 class="ov-h">ไทม์ไลน์</h3>
   <ol class="dt-timeline">${steps.map(([l, v]) => html`<li><i></i><span class="lbl">${l}</span><b>${v}</b></li>`)}</ol>
 </section>
@@ -55,7 +55,7 @@ export function render(state, route) {
   ${info.map(([l, v]) => html`<div class="ov-line"><span class="lbl">${l}</span><b class="dt-v">${val(v)}</b></div>`)}
 </section>
 </div>
-<div class="dt-col">
+<div class="dt-col dt-b">
 <section class="card"><h3 class="ov-h">ตารางเงิน · รวม ${baht(row.total)}</h3>
   ${ITEMS.map(([k, label]) => html`<div class="dt-money">
     <div class="dt-mtop"><span>${label}</span><b>${baht(row.amounts[k])}</b></div>
@@ -68,7 +68,10 @@ ${hasCoords ? html`<a class="btn dt-map" target="_blank" rel="noopener" href="ht
 }
 
 export function mount(root) {
-  root.querySelector('.dt-back')?.addEventListener('click', () => history.back());
+  root.querySelector('.dt-back')?.addEventListener('click', () => {
+    if (history.length <= 1) location.hash = buildHash('list', {});
+    else history.back();
+  });
 }
 
 export default { render, mount };

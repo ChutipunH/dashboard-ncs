@@ -70,7 +70,9 @@ export function mount(root) {
     const f = {};
     for (const el of root.querySelectorAll('[data-f]')) if (el.value) f[el.dataset.f] = el.value;
     if (f.range !== 'custom') { delete f.from; delete f.to; }
-    location.hash = buildHash('list', f);
+    const h = buildHash('list', f);
+    if (h !== location.hash) location.hash = h;
+    else refocus = false;
   };
   root.querySelectorAll('select[data-f], input[type="date"][data-f]').forEach((el) => el.addEventListener('change', nav));
   const q = root.querySelector('input[data-f="q"]');
@@ -85,11 +87,12 @@ export function mount(root) {
       q.setSelectionRange(q.value.length, q.value.length);
     }
   }
+  refocus = false;
 }
 
 export function unmount() {
   clearTimeout(timer);
-  timer = null;
+  timer = null; // refocus is NOT reset here: main.js unmounts before re-mounting on the same hashchange
 }
 
 export default { render, mount, unmount };
