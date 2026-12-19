@@ -6,7 +6,7 @@ import { buildHash } from '../assets/js/filters.js';
 import { esc } from '../assets/js/format.js';
 import { byKhet, countByGroup, revenueByMoney } from '../assets/js/rules.js';
 import { baht } from '../assets/js/format.js';
-import { render } from '../assets/js/views/overview.js';
+import { render, scopeRows, sideTpl, row2Tpl, jobsTpl, mapTagTpl } from '../assets/js/views/overview.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const state = { rows, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' };
@@ -17,7 +17,7 @@ test('overview basics', () => {
   const out = String(render(state, route()));
   assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/); assert.match(out, /ยังไม่ออกบิล/);
   assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /ใกล้ครบกำหนด/);
-  assert.ok(out.includes(`href="${esc(buildHash('list', { group: 'pending' }))}"`));
+  assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
 });
@@ -25,7 +25,7 @@ test('overview basics', () => {
 test('overview khet filter', () => {
   const out = String(render(state, route({ khet: khet0 })));
   const sub = rows.filter((r) => r.khet === khet0);
-  assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0, group: 'pending' }))}"`));
+  assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(out.includes(`>${countByGroup(sub).pending}<`));
   assert.ok(!/NaN|undefined/.test(out));
 });
@@ -66,12 +66,13 @@ test('overview hero is collected revenue with year label', () => {
 
 test('overview: declutter, map tag hidden until a khet is chosen', () => {
   for (const o of [String(render(state, route())), String(render(state, route({ year: '2026' })))]) {
-    for (const w of ['ไม่มีพิกัด', 'ทุกเขต', 'เก็บเงินแล้ว', 'เก็บแล้ว']) assert.ok(!o.includes(w), w);
+    for (const w of ['ไม่มีพิกัด', 'ทุกเขต', 'เก็บเงินแล้ว', 'เก็บแล้ว', 'ดูรายการ</a>']) assert.ok(!o.includes(w), w);
     assert.match(o, /class="ov-maptag"[^>]*hidden/);
   }
   const k = String(render(state, route({ khet: khet0 })));
   assert.doesNotMatch(k, /class="ov-maptag"[^>]*hidden/);
-  assert.ok(k.includes('ดูรายการ'));
+  assert.ok(k.includes('✕ ทุกเขต'));
+  assert.ok(!k.includes('ดูรายการ'));
   assert.doesNotMatch(k, /ไม่มีพิกัด/);
 });
 
@@ -84,11 +85,6 @@ test('overview khet columns: fixed order, region names, others last', () => {
   for (const w of ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'กลาง', 'ใต้']) assert.ok(!out.includes(w), w);
   for (const p of ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.']) assert.ok(out.includes(`<div class="ov-grp-lb">${p}</div>`), p);
   assert.match(out, /class="ov-col[^"]*"[^>]*aria-label="กฟน\.1: คงค้าง 0, ระหว่างเก็บเงิน 0, เก็บเงินครบ 0, รวม 0"/);
-});
-
-test('overview status links keep khet and year', () => {
-  const out = String(render(state, route({ khet: khet0, year: '2026' })));
-  assert.ok(out.includes(`href="${esc(buildHash('list', { khet: khet0, year: '2026', group: 'done' }))}"`));
 });
 
 test('overview empty rows: zero ring, no NaN, XSS name escaped', () => {
@@ -105,4 +101,69 @@ test('overview: year chips live inside the map box', () => {
   assert.match(box, /ปีงาน/);
   assert.match(box, /class="chip on"[^>]*>2569</);
   assert.equal((out.match(/ปีงาน/g) || []).length, 1);
+});
+
+const sample = rows.map((r, i) => (i % 3 === 0 ? { ...r, khet: 'กฟต.2' } : r));
+const T = state.today;
+
+test('scopeRows filters khet and year only', () => {
+  const a = scopeRows(sample, { khet: 'กฟต.2', group: 'done', q: 'zzz' }, T);
+  assert.ok(a.length > 0 && a.every((r) => r.khet === 'กฟต.2'));
+  const y = scopeRows(sample, { year: '2026' }, T);
+  assert.ok(y.length > 0 && y.every((r) => String(r.startDate || r.targetDate).startsWith('2026')));
+});
+
+test('sideTpl title and selected column', () => {
+  const f = { khet: 'กฟต.2' };
+  const out = String(sideTpl(scopeRows(sample, f, T), sample, f));
+  assert.match(out, /รายได้รวม · กฟต\.2/);
+  assert.match(out, /class="ov-col[^"]*\bsel\b[^"]*"[^>]*data-khet="กฟต\.2"/);
+  assert.match(out, /class="ov-col[^"]*\bdim\b[^"]*"[^>]*data-khet="กฟน\.1"/);
+  assert.match(String(sideTpl(sample, sample, { year: '2026' })), /รายได้รวม ปี 2569</);
+});
+
+test('row2Tpl status buttons with aria-pressed', () => {
+  const sc = scopeRows(sample, {}, T);
+  const out = String(row2Tpl(sc, { group: 'pending' }, T));
+  assert.match(out, /<button[^>]*data-group="pending"[^>]*aria-pressed="true"/);
+  assert.match(out, /<button[^>]*data-group="done"[^>]*aria-pressed="false"/);
+  assert.match(String(row2Tpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /ใกล้ครบกำหนด \/ เลยกำหนด · กฟต\.2/);
+});
+
+test('jobsTpl: hint, khet list, links, q, escaping', () => {
+  const none = String(jobsTpl(scopeRows(sample, {}, T), {}, T));
+  assert.match(none, /เลือกเขตบนแผนที่ กดการ์ดสถานะ หรือค้นหาชื่อสาขา เพื่อดูรายการงาน/);
+  const f = { khet: 'กฟต.2' };
+  const sc = scopeRows(sample, f, T);
+  const out = String(jobsTpl(sc, f, T));
+  assert.ok(out.includes(`งานในเขต กฟต.2 · ${sc.length} งาน`));
+  assert.match(out, /คงค้าง \d+ · ระหว่างเก็บเงิน \d+ · เก็บเงินครบ \d+/);
+  assert.ok(out.includes('href="#/job/B001"'));
+  assert.match(out, /ยังไม่มียอด/);
+  const rank = { pending: 0, collecting: 1, done: 2, unknown: 3 };
+  const seq = [...out.matchAll(/badge st-(\w+)/g)].map((m) => rank[m[1]]);
+  assert.ok(seq.length > 1 && seq.every((v, i) => i === 0 || seq[i - 1] <= v), 'pending first');
+  const q = String(jobsTpl(scopeRows(sample, {}, T), { q: 'ตาก' }, T));
+  assert.ok(q.includes('B003') && !q.includes('B001'));
+  assert.match(q, /งาน · 1 งาน/);
+  assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'b-xss' }, T)), /&lt;b&gt;สาขา&lt;\/b&gt;/);
+  assert.ok(!String(jobsTpl(scopeRows(sample, {}, T), { q: 'b-xss' }, T)).includes('<script'));
+  assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'ไม่มีแน่นอน' }, T)), /ไม่พบงานที่ตรงเงื่อนไข/);
+  const g = String(jobsTpl(scopeRows(sample, {}, T), { group: 'done' }, T));
+  assert.ok(g.includes('B005') && !g.includes('B001'));
+  assert.ok(!/NaN|undefined/.test(out));
+});
+
+test('mapTagTpl', () => {
+  const f = { khet: 'กฟต.2' };
+  const out = String(mapTagTpl(scopeRows(sample, f, T), f));
+  assert.match(out, /กฟต\.2/); assert.match(out, /<button[^>]*id="ov-clrk"[^>]*>✕ ทุกเขต<\/button>/);
+  assert.equal(String(mapTagTpl(sample, {})), '');
+});
+
+test('render: search box outside re-rendered part, keeps q', () => {
+  const out = String(render(state, route({ q: 'ตาก' })));
+  assert.match(out, /<input[^>]*type="search"[^>]*id="ov-q"[^>]*aria-label="ค้นหาชื่อหรือรหัสสาขา"[^>]*placeholder="ค้นหาชื่อหรือรหัสสาขา"/);
+  assert.match(out, /id="ov-q"[^>]*value="ตาก"/);
+  assert.match(out, /id="ov-jobsbody"/);
 });

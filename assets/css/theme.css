@@ -15,7 +15,7 @@ body{background:var(--bg);color:#fff;font-family:'IBM Plex Sans Thai',system-ui,
   linear-gradient(180deg,rgba(3,8,12,.55) 0%,rgba(3,8,12,.3) 45%,rgba(3,8,12,.65) 100%),
   url(../img/bg-network-1280.jpg) 40% 60%/cover no-repeat,var(--bg)}}
 
-.shell{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:18px 14px 96px}
+.shell{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:18px 14px 32px}
 .hd{margin-bottom:12px}
 .brand{display:flex;align-items:center;gap:12px}
 .brand img{display:block;filter:drop-shadow(0 0 10px rgba(46,212,199,.35))}
@@ -87,8 +87,16 @@ select.chip option{color:#111;background:#fff}
 .ov-maptag{position:absolute;right:12px;top:12px;z-index:500;font-size:12px;padding:5px 11px;border-radius:99px;
   background:rgba(6,18,22,.75);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .ov-maptag b{color:var(--accent)}
-.ov-maptag a{color:var(--accent);margin-left:6px;text-decoration:none;font-weight:600}
-.ov-maptag a[hidden]{display:none}
+.ov-maptag{display:flex;gap:8px;align-items:center}
+.ov-maptag[hidden],.ov-hint[hidden]{display:none}
+.ov-maptag button{all:unset;cursor:pointer;color:var(--accent);font-size:12px;font-weight:600}
+.ov-maptag button:focus-visible{outline:2px solid var(--accent);border-radius:4px}
+.ov-hint{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);z-index:500;font-size:12px;opacity:.85;background:rgba(3,12,16,.7);
+  border:1px solid var(--line);border-radius:99px;padding:4px 12px;pointer-events:none}
+.kh-hit{cursor:pointer;transition:fill-opacity .2s}
+.kh-tip{background:rgba(6,18,22,.92);border:1px solid var(--line);color:#fff;font-size:12px;border-radius:10px;padding:6px 10px;box-shadow:none}
+.kh-tip:before{display:none}
+.kh-tip-sub{color:#8fb3b0}
 
 /* revenue */
 .ov-rev{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
@@ -120,6 +128,7 @@ select.chip option{color:#111;background:#fff}
 .ov-col.dim{opacity:.35}
 .ov-col .v{font-size:12px;font-weight:600;margin-bottom:4px}
 .ov-col .v.zero{opacity:.55;font-weight:400}
+.ov-live .ov-col .stack{animation:none!important}
 .ov-col .stack{width:min(70%,30px);display:flex;flex-direction:column-reverse;gap:2px;transform-origin:bottom;
   height:max(6px,calc((var(--ch) - 24px) * var(--p)));
   animation:rise .9s cubic-bezier(.2,.9,.25,1.12) both;animation-delay:calc(var(--i) * 55ms + 350ms)}
@@ -151,7 +160,7 @@ select.chip option{color:#111;background:#fff}
 .ov-tag.over{background:rgba(255,154,184,.22);color:#ffc3d5}
 
 /* motion */
-.ov-hop{animation:hop .95s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--d,0) * 90ms + 150ms)}
+.ov-page:not(.ov-live) .ov-hop{animation:hop .95s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--d,0) * 90ms + 150ms)}
 @keyframes hop{
   0%{opacity:0;transform:translateY(28px) scale(.96)}
   35%{opacity:1;transform:translateY(-10px) scaleX(.98) scaleY(1.04)}
@@ -165,13 +174,13 @@ select.chip option{color:#111;background:#fff}
   60%{transform:perspective(1400px) translateY(-46px) rotateX(40deg) rotateZ(-8deg) scale(.87)}
   100%{transform:perspective(1400px) none}}
 @keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
-@media (prefers-reduced-motion:reduce){.ov-hop,.ov-intro,.ov-col .stack{animation:none}}
+@media (prefers-reduced-motion:reduce){.ov-page .ov-hop,.ov-intro,.ov-col .stack{animation:none}}
 
 @media (max-width:560px){
   .ov-rev{grid-template-columns:1fr}.ov-gauge{justify-self:center}
   .ov-cols{gap:6px}
 }
-@media (max-width:560px){.ov-maptag{right:auto;left:12px;top:auto;bottom:34px}}
+@media (max-width:560px){.ov-hint{display:none}.ov-maptag{right:auto;left:12px;top:auto;bottom:34px}}
 @media (min-width:560px){.ov-cols{--ch:220px}}
 
 /* desktop: map | (revenue + khet columns); status | due */
@@ -181,6 +190,30 @@ select.chip option{color:#111;background:#fff}
   .ov-mapbox{min-height:420px}
   .ov-statwrap{align-self:start}
 }
+
+/* job list box */
+.ov-row2{display:contents}
+button.ov-stat,button.ov-unknown{font:inherit;cursor:pointer}
+button.ov-stat{border:1px solid var(--line)}
+button.ov-stat[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px;background:rgba(130,236,228,.18)}
+button.ov-unknown{background:none;border:0;text-align:left}
+button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
+.ov-jobs{grid-column:1/-1}
+.ov-q{width:100%;font:inherit;font-size:14px;color:#fff;background:rgba(3,12,16,.5);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:12px}
+.ov-q:focus-visible{outline:2px solid var(--accent)}
+.ov-jobs-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ov-jobs-head .ov-h{font-size:16px;margin:0}
+.ov-jobs-sum{font-size:13px;opacity:.8}
+.ov-jobs-grid{display:grid;gap:8px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.ov-job{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-radius:14px;border:1px solid rgba(130,236,228,.18);
+  background:rgba(3,12,16,.35);color:#fff;text-decoration:none;transition:background .2s,border-color .2s}
+.ov-job:hover,.ov-job:focus-visible{background:rgba(130,236,228,.08);border-color:var(--line)}
+.ov-job b{font-size:14px;font-weight:600}
+.ov-job small{font-size:12px;opacity:.7}
+.ov-job .amt{text-align:right;font-size:14px}
+.ov-job .badge{justify-self:end}
+.ov-jobhint{font-size:13px;opacity:.75;padding:4px 2px}
+@media (max-width:560px){.ov-jobs-grid{grid-template-columns:1fr}}
 
 /* list + detail */
 .badge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:99px;white-space:nowrap;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { khetGroups } from '../assets/js/rules.js';
-import { TH_BOUNDS, khetFill, loadKhets } from '../assets/js/views/thmap.js';
+import { TH_BOUNDS, khetFill, khetTipHtml, loadKhets } from '../assets/js/views/thmap.js';
 
 const data = JSON.parse(readFileSync(new URL('../assets/geo/th-khets.json', import.meta.url), 'utf8'));
 
@@ -37,4 +37,10 @@ test('loadKhets returns null when fetch fails', async () => {
 test('theme.css: .kh-lbl.dim beats Leaflet inline tooltip opacity', () => {
   const css = readFileSync(new URL('../assets/css/theme.css', import.meta.url), 'utf8');
   assert.match(css, /\.kh-lbl\.dim\s*\{[^}]*opacity:\s*\.35\s*!important/);
+});
+
+test('khetTipHtml escapes and shows count', () => {
+  const t = khetTipHtml('กฟต.2', 7);
+  assert.match(t, /กฟต\.2/); assert.match(t, /งาน/); assert.match(t, /7/); assert.match(t, /กดเพื่อดูเฉพาะเขตนี้/);
+  assert.ok(!khetTipHtml('<img src=x>', 1).includes('<img'));
 });

@@ -1,7 +1,7 @@
-import { html } from '../html.js';
+import { html, raw } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters } from '../filters.js';
-import { GROUP_LABEL, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
+import { GROUP_LABEL, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
 import { createThaiMap, loadOutline, loadKhets } from './thmap.js';
 
@@ -40,43 +40,41 @@ function dueTag(row, today) {
   return html`<span class="ov-tag">${days === 0 ? 'วันนี้' : html`อีก ${days} วัน`}</span>`;
 }
 
-function column(c, max, idx, total) {
+function column(c, max, idx, total, sel) {
   const parts = GROUPS.filter((g) => c[g] > 0);
   const label = `${c.khet}: คงค้าง ${c.pending}, ระหว่างเก็บเงิน ${c.collecting}, เก็บเงินครบ ${c.done}${c.unknown ? `, ไม่ทราบสถานะ ${c.unknown}` : ''}, รวม ${c.count}`;
   const side = idx < 2 ? 'tl' : idx >= total - 2 ? 'tr' : '';
-  return html`<button type="button" class="ov-col ${side}" data-khet="${c.khet}" aria-label="${label}"${c.count ? '' : ' disabled'}>
+  return html`<button type="button" class="ov-col ${side}${sel === c.khet ? ' sel' : sel ? ' dim' : ''}" data-khet="${c.khet}" aria-label="${label}"${sel === c.khet ? raw(' aria-pressed="true"') : ''}${c.count ? '' : ' disabled'}>
     <span class="v ${c.count ? '' : 'zero'}">${c.count}</span>
     ${c.count ? html`<span class="stack" style="--i:${idx};--p:${(c.count / max).toFixed(4)}">${parts.map((g) => html`<span class="s" style="flex:${c[g]};background:${COLORS[g]}"></span>`)}</span>` : ''}
     <span class="ov-tip" aria-hidden="true"><b>${c.khet}</b>${parts.map((g) => html`<span class="r"><span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span><b>${c[g]}</b></span>`)}<span class="r"><span>รวม</span><b>${c.count}</b></span></span>
   </button>`;
 }
 
-export function render(state, route) {
-  const f = route?.filters ?? {};
-  const today = state.today;
-  const scope = {};
-  if (f.khet) scope.khet = f.khet;
-  if (f.year) scope.year = f.year;
-  const rows = Object.keys(scope).length ? applyFilters(state.rows, scope, today) : state.rows;
+const ORDER = { pending: 0, collecting: 1, done: 2, unknown: 3 };
+const KEEP = ['khet', 'year', 'group', 'q'];
+const pick = (f) => Object.fromEntries(KEEP.filter((k) => f?.[k]).map((k) => [k, f[k]]));
 
-  const money = revenueByMoney(rows); // warns once per render on mismatch
-  const counts = countByGroup(rows);
-  const groups = khetGroups(rows);
+export function scopeRows(rows, f, today) {
+  const scope = {};
+  if (f?.khet) scope.khet = f.khet;
+  if (f?.year) scope.year = f.year;
+  return Object.keys(scope).length ? applyFilters(rows, scope, today) : rows;
+}
+
+const kSuffix = (f) => (f?.khet ? ` · ${f.khet}` : '');
+
+export function sideTpl(scoped, all, f = {}) {
+  const money = revenueByMoney(scoped); // warns once per render on mismatch
+  const groups = khetGroups(all);
   const max = Math.max(1, ...groups.flatMap((g) => g.cols.map((c) => c.count)));
   const nCols = groups.reduce((n, g) => n + g.cols.length, 0);
-  const soon = upcoming(rows, today, 5);
-  const revTitle = f.year ? `รายได้รวม ปี ${Number(f.year) + 543}` : 'รายได้รวม';
+  const revTitle = `รายได้รวม${f.year ? ` ปี ${Number(f.year) + 543}` : ''}${kSuffix(f)}`;
   let idx = 0;
-
-  return html`<div class="ov-page">
-<section class="card ov-mapcard ov-intro"><div class="ov-mapbox"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
-  ${yearChipsTpl(state, route, 'overview')}
-  <div class="ov-maptag"${f.khet ? '' : ' hidden'}><span id="ov-mapk">${f.khet || ''}</span> · <a id="ov-maplink" href="${buildHash('list', scope)}">ดูรายการ</a></div></div></section>
-<div class="ov-side">
-<section class="card ov-rev ov-hop" style="--d:1">
+  return html`<section class="card ov-rev ov-hop" style="--d:1">
   <div><div class="lbl">${revTitle}</div>
     <div class="ov-hero" id="ov-hero">${full(money.collected)}</div>
-    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${rows.length} สาขา</div></div>
+    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${scoped.length} สาขา</div></div>
   ${gauge(money)}
   <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>`)}</div>
 </section>
@@ -84,42 +82,89 @@ export function render(state, route) {
   <div class="ov-khead">
     <div class="ov-kleg">${['pending', 'collecting', 'done'].map((g) => html`<span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span>`)}</div></div>
   <div class="ov-cols">${groups.map((g) => html`<div class="ov-grp" style="--n:${g.cols.length}">
-    <div class="ov-grp-cols">${g.cols.map((c) => column(c, max, idx++, nCols))}</div>
+    <div class="ov-grp-cols">${g.cols.map((c) => column(c, max, idx++, nCols, f.khet || null))}</div>
     <div class="ov-col-lb">${g.cols.map((c) => html`<span>${c.short}</span>`)}</div>
     <div class="ov-grp-lb">${g.prefix}</div></div>`)}</div>
-</section>
-</div>
-<div class="ov-statwrap">
+</section>`;
+}
+
+export function row2Tpl(scoped, f = {}, today) {
+  const counts = countByGroup(scoped);
+  const soon = upcoming(scoped, today, 5);
+  const btn = (g, cls, style, inner) => html`<button type="button" class="${cls}" ${style ? raw(`style="${style}"`) : ''} data-group="${g}" aria-pressed="${f.group === g ? 'true' : 'false'}">${inner}</button>`;
+  return html`<div class="ov-statwrap">
   <section class="ov-status">
-    ${['pending', 'collecting', 'done'].map((g, j) => html`<a class="card ov-stat ov-hop" style="--d:${3 + j}" href="${buildHash('list', { ...scope, group: g })}">
-      <b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span></a>`)}
+    ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span>`))}
   </section>
-  ${counts.unknown > 0 ? html`<a class="ov-unknown" href="${buildHash('list', { ...scope, group: 'unknown' })}">ไม่ทราบสถานะ ${counts.unknown} สาขา</a>` : ''}
+  ${counts.unknown > 0 ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} สาขา`) : ''}
 </div>
 <section class="card ov-duecard ov-hop" style="--d:6">
-  <h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด</h2>
+  <h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด${kSuffix(f)}</h2>
   ${soon.length
     ? soon.map((r) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span>${r.branchName}</span>${dueTag(r, today)}</a>`)
     : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}
+</section>`;
+}
+
+export function jobsTpl(scoped, f = {}, today) {
+  if (!f.khet && !f.group && !String(f.q ?? '').trim()) {
+    return html`<div class="ov-jobhint">เลือกเขตบนแผนที่ กดการ์ดสถานะ หรือค้นหาชื่อสาขา เพื่อดูรายการงาน</div>`;
+  }
+  const list = applyFilters(scoped, { group: f.group, q: f.q }, today)
+    .sort((a, b) => ORDER[statusGroup(a.status)] - ORDER[statusGroup(b.status)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
+  const c = countByGroup(list);
+  const title = f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : `งาน · ${list.length} งาน`;
+  return html`<div class="ov-jobs-head"><h2 class="ov-h">${title}</h2>
+    <span class="ov-jobs-sum">คงค้าง ${c.pending} · ระหว่างเก็บเงิน ${c.collecting} · เก็บเงินครบ ${c.done}</span></div>
+  ${list.length
+    ? html`<div class="ov-jobs-grid">${list.map((r) => {
+      const g = statusGroup(r.status);
+      return html`<a class="ov-job" href="${buildHash('detail', {}, r.id)}"><b>${r.branchName}</b><span class="badge st-${g}">${GROUP_LABEL[g]}</span>
+        <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small>${r.total > 0 ? html`<span class="amt">${full(r.total)}</span>` : html`<span class="amt"><small>ยังไม่มียอด</small></span>`}</a>`;
+    })}</div>`
+    : html`<div class="ov-jobhint">ไม่พบงานที่ตรงเงื่อนไข</div>`}`;
+}
+
+export function mapTagTpl(scoped, f = {}) {
+  if (!f.khet) return html``;
+  return html`<b>${f.khet}</b> · ${scoped.length} งาน <button type="button" id="ov-clrk">✕ ทุกเขต</button>`;
+}
+
+export function render(state, route) {
+  const f = pick(route?.filters ?? {});
+  const today = state.today;
+  const scoped = scopeRows(state.rows, f, today);
+  const all = scopeRows(state.rows, { year: f.year }, today);
+
+  return html`<div class="ov-page">
+<section class="card ov-mapcard ov-intro"><div class="ov-mapbox"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
+  <div id="ov-years">${yearChipsTpl(state, { filters: f }, 'overview')}</div>
+  <div class="ov-maptag" id="ov-maptag"${f.khet ? '' : ' hidden'}>${mapTagTpl(scoped, f)}</div>
+  <div class="ov-hint" id="ov-hint"${f.khet ? ' hidden' : ''}>แตะที่เขตเพื่อซูมและกรองข้อมูล</div></div></section>
+<div class="ov-side" id="ov-side">${sideTpl(scoped, all, f)}</div>
+<div class="ov-row2" id="ov-row2">${row2Tpl(scoped, f, today)}</div>
+<section class="card ov-jobs ov-hop" style="--d:7">
+  <input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อหรือรหัสสาขา" placeholder="ค้นหาชื่อหรือรหัสสาขา" value="${f.q || ''}" autocomplete="off">
+  <div id="ov-jobsbody">${jobsTpl(scoped, f, today)}</div>
 </section>
 </div>`;
 }
 
 let mapInst = null;
+let unbind = null;
 let raf = 0;
 let gen = 0;
 
 export async function mount(root, state, route) {
   const my = ++gen;
-  const f = route?.filters ?? {};
-  const scope = {};
-  if (f.khet) scope.khet = f.khet;
-  if (f.year) scope.year = f.year;
-  const rows = Object.keys(scope).length ? applyFilters(state.rows, scope, state.today) : state.rows;
+  const today = state.today;
+  const cur = pick(route?.filters ?? {});
+  const yearRows = scopeRows(state.rows, { year: cur.year }, today);
+  const page = root.querySelector('.ov-page');
 
-  // hero count-up (final value is already in the HTML)
+  // hero count-up (final value is already in the HTML); first paint only
   const hero = root.querySelector('#ov-hero');
-  const target = Math.round(revenueByMoney(rows).collected);
+  const target = Math.round(revenueByMoney(scopeRows(state.rows, cur, today)).collected);
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (hero && !reduced && Number.isFinite(target) && target > 0 && typeof requestAnimationFrame === 'function') {
     const t0 = performance.now();
@@ -132,41 +177,56 @@ export async function mount(root, state, route) {
     raf = requestAnimationFrame(step);
   }
 
-  // khet columns <-> map focus
-  const cols = [...root.querySelectorAll('.ov-col')];
-  const tag = root.querySelector('#ov-mapk');
-  const link = root.querySelector('#ov-maplink');
-  const tagBox = root.querySelector('.ov-maptag');
-  const baseLabel = f.khet || '';
-  let sel = null;
-  const apply = () => {
-    for (const c of cols) {
-      c.classList.toggle('sel', !!sel && c.dataset.khet === sel);
-      c.classList.toggle('dim', !!sel && c.dataset.khet !== sel);
+  const $ = (id) => root.querySelector(id);
+  const sync = () => history.replaceState(null, '', buildHash('overview', cur));
+  const setHtml = (el, tpl) => { if (el) el.innerHTML = String(tpl); };
+  const update = ({ all = true } = {}) => {
+    page?.classList.add('ov-live'); // stop the entrance animation replaying on in-place updates
+    const scoped = scopeRows(state.rows, cur, today);
+    if (all) {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      setHtml($('#ov-side'), sideTpl(scoped, yearRows, cur));
+      setHtml($('#ov-row2'), row2Tpl(scoped, cur, today));
+      setHtml($('#ov-maptag'), mapTagTpl(scoped, cur));
+      const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
+      const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
+      setHtml($('#ov-years'), yearChipsTpl(state, { filters: cur }, 'overview'));
     }
-    const shown = sel || baseLabel;
-    if (tag) tag.textContent = shown;
-    if (tagBox) tagBox.hidden = !shown;
-    if (link) {
-      if (sel) link.setAttribute('href', buildHash('list', { ...(f.year ? { year: f.year } : {}), khet: sel }));
-    }
-    mapInst?.focusKhet(sel);
+    setHtml($('#ov-jobsbody'), jobsTpl(scoped, cur, today));
   };
-  for (const c of cols) {
-    c.addEventListener('click', () => {
-      if (c.disabled) return;
-      sel = sel === c.dataset.khet ? null : c.dataset.khet;
-      apply();
-    });
-  }
+  const setKhet = (k) => {
+    cur.khet = cur.khet === k ? undefined : k;
+    if (!cur.khet) delete cur.khet;
+    sync(); update(); mapInst?.focusKhet(cur.khet || null);
+  };
+  const setGroup = (g) => {
+    if (cur.group === g) delete cur.group; else cur.group = g;
+    sync(); update();
+  };
 
-  const el = root.querySelector('#ov-map');
+  unbind?.();
+  const onClick = (e) => {
+    const col = e.target.closest('.ov-col');
+    if (col && root.contains(col)) { if (!col.disabled) setKhet(col.dataset.khet); return; }
+    const g = e.target.closest('[data-group]');
+    if (g && root.contains(g)) { setGroup(g.dataset.group); return; }
+    if (e.target.closest('#ov-clrk')) setKhet(cur.khet);
+  };
+  root.addEventListener('click', onClick);
+  unbind = () => root.removeEventListener('click', onClick);
+  $('#ov-q')?.addEventListener('input', (e) => {
+    const v = e.target.value;
+    if (v.trim()) cur.q = v; else delete cur.q;
+    sync(); update({ all: false });
+  });
+
+  const el = $('#ov-map');
   if (!window.L || !el) return;
   try {
     const [rings, khets] = await Promise.all([loadOutline(), loadKhets()]);
     if (my !== gen || !el.isConnected) return; // view was replaced while the outline loaded
-    mapInst = createThaiMap(el, rows, { rings, khets });
-    if (sel) mapInst.focusKhet(sel);
+    mapInst = createThaiMap(el, yearRows, { rings, khets, onKhetClick: setKhet });
+    if (cur.khet) mapInst.focusKhet(cur.khet);
   } catch (e) {
     console.error(e);
   }
@@ -174,6 +234,7 @@ export async function mount(root, state, route) {
 
 export function unmount() {
   gen++;
+  unbind?.(); unbind = null;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
   if (mapInst) { mapInst.destroy(); mapInst = null; }
 }

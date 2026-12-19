@@ -51,6 +51,10 @@ export async function loadKhets() {
   return khetsData;
 }
 
+export function khetTipHtml(code, n) {
+  return String(html`<b>${code}</b> · งาน ${n}<br><span class="kh-tip-sub">กดเพื่อดูเฉพาะเขตนี้</span>`);
+}
+
 export function khetFill(code, focused) {
   return focused === code ? 0.16 : 0.035;
 }
@@ -60,7 +64,7 @@ export function shouldRefit({ focused, home, zoom, centerDistM }) {
   return !focused && !!home && zoom === home.zoom && centerDistM < 50;
 }
 
-export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = popupHtml } = {}) {
+export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = popupHtml, onKhetClick = null } = {}) {
   const L = window.L;
   const map = L.map(el, {
     zoomControl: false, zoomAnimation: false, zoomSnap: 0.25, scrollWheelZoom: false,
@@ -97,12 +101,26 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
   }
 
   const khetLayers = [];
+  let selected = null;
+  const hits = [];
   if (khets) {
     map.createPane('khet').style.zIndex = 380;
     for (const k of khets.khets) {
       const poly = L.polygon(k.rings, { pane: 'khet', stroke: false, fillColor: '#82ece4', fillOpacity: khetFill(k.code, null), interactive: false }).addTo(map);
       const lbl = L.tooltip({ permanent: true, direction: 'center', className: 'kh-lbl', interactive: false }).setLatLng(k.center).setContent(esc(k.code)).addTo(map);
       khetLayers.push({ code: k.code, poly, lbl });
+    }
+    if (onKhetClick) {
+      map.createPane('khetHit').style.zIndex = 390;
+      for (const k of khets.khets) {
+        const n = rows.filter((r) => r.khet === k.code).length;
+        const p = L.polygon(k.rings, { pane: 'khetHit', stroke: false, fillColor: '#82ece4', fillOpacity: 0, className: 'kh-hit' }).addTo(map);
+        p.bindTooltip(khetTipHtml(k.code, n), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
+        p.on('mouseover', () => { if (selected !== k.code) p.setStyle({ fillOpacity: 0.07 }); });
+        p.on('mouseout', () => p.setStyle({ fillOpacity: 0 }));
+        p.on('click', () => onKhetClick(k.code));
+        hits.push({ code: k.code, p });
+      }
     }
     if (khets.mea?.rings?.length) {
       L.polygon(khets.mea.rings, { pane: 'khet', fillColor: '#9aa3c7', fillOpacity: 0.22, stroke: false, interactive: false }).addTo(map);
@@ -113,6 +131,8 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
   }
 
   function highlightKhet(khet) {
+    selected = khet || null;
+    for (const { p } of hits) p.setStyle({ fillOpacity: 0 });
     for (const { code, poly, lbl } of khetLayers) {
       poly.setStyle({ fillOpacity: khetFill(code, khet) });
       lbl.getElement()?.classList.toggle('dim', !!khet && code !== khet);
