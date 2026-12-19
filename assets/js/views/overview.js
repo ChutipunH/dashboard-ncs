@@ -2,6 +2,7 @@ import { html } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters } from '../filters.js';
 import { GROUP_LABEL, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
+import { yearChipsTpl } from './yearchips.js';
 import { createThaiMap, loadOutline } from './thmap.js';
 
 const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
@@ -70,6 +71,7 @@ export function render(state, route) {
 
   return html`<div class="ov-page">
 <section class="card ov-mapcard ov-intro"><div class="ov-mapbox"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
+  ${yearChipsTpl(state, route, 'overview')}
   <div class="ov-maptag"><span id="ov-mapk">${f.khet || 'ทุกเขต'}</span> · ไม่มีพิกัด <b>${noCoord}</b> สาขา <a id="ov-maplink" href="${buildHash('list', scope)}" hidden>ดูรายการ</a></div></div></section>
 <div class="ov-side">
 <section class="card ov-rev ov-hop" style="--d:1">

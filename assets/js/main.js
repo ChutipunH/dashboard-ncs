@@ -1,5 +1,5 @@
 import { normalizeRows, todayBangkok, isStale } from './data.js';
-import { parseHash, buildHash } from './filters.js';
+import { parseHash } from './filters.js';
 import { html } from './html.js';
 import { headerTpl, tabsTpl } from './views/header.js';
 import overview from './views/overview.js';
@@ -65,13 +65,6 @@ export function render() {
   currentView = view;
 }
 
-$('hd').addEventListener('change', (e) => {
-  if (e.target.id !== 'khet') return;
-  const route = parseHash(location.hash);
-  const filters = { ...route.filters };
-  if (e.target.value) filters.khet = e.target.value; else delete filters.khet;
-  location.hash = buildHash(route.view === 'detail' ? 'list' : route.view, filters);
-});
 $('app').addEventListener('click', (e) => {
   if (e.target.closest('#retry')) load();
 });

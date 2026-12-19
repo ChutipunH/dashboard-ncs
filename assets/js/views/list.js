@@ -21,7 +21,7 @@ export function render(state, route) {
 
   return html`<div class="ls-page">
 <section class="card ls-filters">
-  ${chipsTpl(state.rows, f)}
+  ${chipsTpl(state.rows, f, { year: { today } })}
   <input class="ls-search" type="search" data-f="q" placeholder="ค้นหาชื่อสาขาหรือรหัสสาขา" aria-label="ค้นหา" value="${f.q || ''}">
 </section>
 <div class="lbl ls-count">${items.length} งาน</div>
@@ -41,8 +41,7 @@ function statusBadge(status) {
 }
 
 export function mount(root, state, route) {
-  const year = route?.filters?.year; // no chip for it on this page: keep it across chip/search changes
-  const keep = year ? { year } : {};
+  const keep = {}; // year is a select in the chip row, so readFilters carries it
   const nav = () => {
     const h = buildHash('list', { ...keep, ...readFilters(root) });
     if (h !== location.hash) location.hash = h;

@@ -86,3 +86,11 @@ test('overview empty rows: zero ring, no NaN, XSS name escaped', () => {
   const full = String(render(state, route()));
   assert.ok(!/<script/i.test(full));
 });
+
+test('overview: year chips live inside the map box', () => {
+  const out = String(render(state, route({ year: '2026' })));
+  const box = out.slice(out.indexOf('class="ov-mapbox"'), out.indexOf('class="ov-maptag"'));
+  assert.match(box, /ปีงาน/);
+  assert.match(box, /class="chip on"[^>]*>2569</);
+  assert.equal((out.match(/ปีงาน/g) || []).length, 1);
+});

@@ -1,6 +1,6 @@
 // Filter chips shared by the list and map views (spec 8.2 / 8.4).
 import { html, raw } from '../html.js';
-import { buildHash, filterOptions } from '../filters.js';
+import { buildHash, filterOptions, yearOptions } from '../filters.js';
 import { GROUP_LABEL } from '../rules.js';
 
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
@@ -10,10 +10,14 @@ const opt = (value, label, current) =>
   html`<option value="${value}" ${raw(value === current ? 'selected' : '')}>${label}</option>`;
 
 // Chip selects (+ custom date inputs when range=custom). Returns SafeHtml fragment.
-export function chipsTpl(rows, f) {
+// extra.year = { today } adds the ปีงาน select (list page only).
+export function chipsTpl(rows, f, extra = {}) {
   const opts = filterOptions(rows);
   const range = f.range || 'all';
   return html`<div class="ls-chips">
+    ${extra.year ? html`<select class="chip" data-f="year" aria-label="ปีงาน">
+      ${opt('', 'ทุกปี', f.year || '')}${yearOptions(rows, extra.year.today).map((y) => opt(String(y), String(y + 543), f.year || ''))}
+    </select>` : ''}
     <select class="chip" data-f="khet" aria-label="เขต">
       ${opt('', 'ทุกเขต', f.khet || '')}${opts.khet.map((k) => opt(k, k, f.khet || ''))}
     </select>

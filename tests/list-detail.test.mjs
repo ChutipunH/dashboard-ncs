@@ -64,3 +64,16 @@ test('detail: Move-In serial shown as Thai date', () => {
   assert.ok(out.includes(thaiDate('2026-05-20')));
   assert.ok(!out.includes('2026-05-20'));
 });
+
+test('list: year select in chip row reflects route', async () => {
+  const { render: renderList } = await import('../assets/js/views/list.js');
+  const { normalizeRows } = await import('../assets/js/data.js');
+  const { readFileSync } = await import('node:fs');
+  const rs = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
+  const st = { rows: rs, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' };
+  const o = String(renderList(st, { view: 'list', id: null, filters: { year: '2026' } }));
+  assert.match(o, /<select class="chip" data-f="year" aria-label="ปีงาน">/);
+  assert.match(o, /<option value="" >ทุกปี<\/option>/);
+  assert.match(o, /<option value="2026" selected>2569<\/option>/);
+  assert.match(o, /<option value="2025" >2568<\/option>/);
+});

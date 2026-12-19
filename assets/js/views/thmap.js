@@ -44,9 +44,10 @@ export function shouldRefit({ focused, home, zoom, centerDistM }) {
 export function createThaiMap(el, rows, { rings = null, onPopup = popupHtml } = {}) {
   const L = window.L;
   const map = L.map(el, {
-    zoomAnimation: false, zoomSnap: 0.25, scrollWheelZoom: false,
+    zoomControl: false, zoomAnimation: false, zoomSnap: 0.25, scrollWheelZoom: false,
     maxBounds: MAX_BOUNDS, maxBoundsViscosity: 1,
   });
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer(`${ESRI}Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { attribution: ATTRIBUTION, maxZoom: 16 }).addTo(map);
   L.tileLayer(`${ESRI}Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, opacity: 0.55 }).addTo(map);
 

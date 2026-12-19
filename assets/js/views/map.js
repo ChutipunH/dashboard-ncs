@@ -1,6 +1,7 @@
 import { html } from '../html.js';
 import { buildHash, applyFilters } from '../filters.js';
 import { createThaiMap, loadOutline, popupHtml } from './thmap.js';
+import { yearChipsTpl } from './yearchips.js';
 import { chipsTpl, wireChips } from './chips.js';
 
 export { popupHtml };
@@ -18,6 +19,7 @@ export function render(state, route) {
 ${items.length ? html`${missing > 0 ? html`<div class="lbl mp-missing">ไม่มีพิกัด ${missing} สาขา</div>` : ''}
 <div class="mp-wrap card">
   <div id="map" class="mp-map" role="region" aria-label="แผนที่สาขา"></div>
+  ${yearChipsTpl(state, route, 'map')}
 </div>`
   : html`<div class="card ls-empty"><b>ไม่พบงาน</b><div class="lbl">ไม่มีงานที่ตรงกับตัวกรอง</div>
   <a class="btn ls-clear" href="${buildHash('map', f.year ? { year: f.year } : {})}">ล้างตัวกรอง</a></div>`}
@@ -27,7 +29,7 @@ ${items.length ? html`${missing > 0 ? html`<div class="lbl mp-missing">ไม่
 export async function mount(root, state, route) {
   const el = root.querySelector('#map');
   const f = route?.filters ?? {};
-  // q has no input on the map page and year has no chip here: both must survive chip changes.
+  // q has no input on the map page and year chips live in the map frame, not the chip row: both must survive chip changes.
   const keep = {};
   if (f.q) keep.q = f.q;
   if (f.year) keep.year = f.year;

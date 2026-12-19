@@ -74,3 +74,11 @@ test('thmap: resize refits only while the view is untouched', () => {
   assert.equal(shouldRefit({ focused: false, home, zoom: 5.5, centerDistM: 90000 }), false);
   assert.equal(shouldRefit({ focused: false, home: null, zoom: 5.5, centerDistM: 0 }), false);
 });
+
+test('map: year chips inside the map frame, no year select in chip row', () => {
+  const o = out('#/map?year=2026');
+  const frame = o.slice(o.indexOf('class="mp-wrap'));
+  assert.match(frame, /ปีงาน/);
+  assert.match(frame, /class="chip on"[^>]*>2569</);
+  assert.doesNotMatch(o, /data-f="year"/);
+});
