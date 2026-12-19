@@ -82,3 +82,12 @@ test('map: year chips inside the map frame, no year select in chip row', () => {
   assert.match(frame, /class="chip on"[^>]*>2569</);
   assert.doesNotMatch(o, /data-f="year"/);
 });
+
+test('map: zero-item state still offers year chips and clear link', () => {
+  const o = out('#/map?year=2000');
+  assert.match(o, /ไม่พบงาน/);
+  assert.doesNotMatch(o, /id="map"/);
+  assert.match(o, /ปีงาน/);
+  assert.match(o, /href="#\/map"[^>]*>ทั้งหมด</);
+  assert.match(o, /ล้างตัวกรอง/);
+});

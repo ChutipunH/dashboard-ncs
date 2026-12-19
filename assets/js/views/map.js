@@ -21,7 +21,7 @@ ${items.length ? html`${missing > 0 ? html`<div class="lbl mp-missing">ไม่
   <div id="map" class="mp-map" role="region" aria-label="แผนที่สาขา"></div>
   ${yearChipsTpl(state, route, 'map')}
 </div>`
-  : html`<div class="card ls-empty"><b>ไม่พบงาน</b><div class="lbl">ไม่มีงานที่ตรงกับตัวกรอง</div>
+  : html`<div class="card ls-empty">${yearChipsTpl(state, route, 'map')}<b>ไม่พบงาน</b><div class="lbl">ไม่มีงานที่ตรงกับตัวกรอง</div>
   <a class="btn ls-clear" href="${buildHash('map', f.year ? { year: f.year } : {})}">ล้างตัวกรอง</a></div>`}
 </div>`;
 }

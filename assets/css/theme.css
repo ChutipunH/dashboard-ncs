@@ -211,6 +211,7 @@ select.chip option{color:#111;background:#fff}
 .ls-bot{margin-top:6px;font-size:14px}
 .ls-empty{text-align:center;padding:22px 13px}
 .ls-empty .lbl{margin:4px 0 12px}
+.ls-empty .yearpanel{position:static;display:inline-block;margin-bottom:12px}
 .ls-clear{display:inline-block;margin-top:10px;text-decoration:none}
 
 .dt-page{display:flex;flex-direction:column}
