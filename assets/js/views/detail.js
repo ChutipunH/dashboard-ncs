@@ -35,7 +35,7 @@ export function render(state, route) {
   const info = [
     ['ผู้รับผิดชอบ', row.responsiblePea],
     ['กฟฟ.เขต', row.khet],
-    ['Move-In', row.moveIn],
+    ['Move-In', textOrDate(row.moveIn)],
     ['อัปโหลดรูป', row.photoUploaded],
     ['สถานะการดำเนินงาน', row.opStatus],
     ['หนังสืออ้างอิง', row.ref],

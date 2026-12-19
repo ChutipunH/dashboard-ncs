@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, buildHash, applyFilters, sortDefault } from '../assets/js/filters.js';
-import { esc } from '../assets/js/format.js';
+import { esc, thaiDate } from '../assets/js/format.js';
 import { statusGroup } from '../assets/js/rules.js';
 import listView from '../assets/js/views/list.js';
 import detailView from '../assets/js/views/detail.js';
@@ -56,4 +56,11 @@ test('detail: no coords, missing id', () => {
   const m = String(detailView.render(state, parseHash('#/job/nope')));
   assert.match(m, /ไม่พบงานนี้/);
   assert.ok(m.includes('href="#/list"'));
+});
+
+test('detail: Move-In serial shown as Thai date', () => {
+  const r = normalizeRows([{ branch_code: '9001', branch_name: 'x', move_in: '46162' }]);
+  const out = String(detailView.render({ ...state, rows: r }, parseHash('#/job/9001')));
+  assert.ok(out.includes(thaiDate('2026-05-20')));
+  assert.ok(!out.includes('2026-05-20'));
 });
