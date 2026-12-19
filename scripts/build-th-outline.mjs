@@ -19,9 +19,10 @@ function dp(pts) { // Douglas-Peucker
   const st = [[0, pts.length - 1]];
   while (st.length) {
     const [a, b] = st.pop(); const [ax, ay] = pts[a], [bx, by] = pts[b];
-    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1e-12;
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
     let md = 0, mi = -1;
-    for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / L; if (d > md) { md = d; mi = i; } }
+    for (let i = a + 1; i < b; i++) { // เส้นปิด (เกาะที่เป็นวงเดียว) จุดต้นกับจุดปลายเป็นจุดเดียวกัน ใช้ระยะถึงจุดนั้นแทน ไม่งั้นทั้งวงหายเหลือจุดเดียว
+      const d = L > 1e-12 ? Math.abs(dy * pts[i][0] - dx * pts[i][1] + bx * ay - by * ax) / L : Math.hypot(pts[i][0] - ax, pts[i][1] - ay); if (d > md) { md = d; mi = i; } }
     if (md > TOL) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
   }
   return pts.filter((_, i) => keep[i]);
