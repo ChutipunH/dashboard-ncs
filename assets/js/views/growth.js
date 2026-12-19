@@ -6,6 +6,14 @@ export const REGION_COLORS = [['กฟน.', '#338ced'], ['กฟฉ.', '#e76624
 const KHET_COLOR = '#82ece4';
 const BAR_H = 220, LINE_H = 160, PL = 46, PR = 8;
 
+// month axis label: drop the year when narrow; every other month when very narrow
+function monthLabel(s, i, sel, bw) {
+  const n = s.months.length;
+  if (bw < 34 && i !== sel && i !== n - 1 && (n - 1 - i) % 2) return '';
+  const ym = s.months[i];
+  return bw < 58 ? thaiMonth(ym).replace(/ \d+$/, '') : thaiMonth(ym);
+}
+
 const nice = (v) => {
   if (v <= 0) return 1;
   const e = 10 ** Math.floor(Math.log10(v)); const f = v / e;
@@ -33,16 +41,18 @@ function barsSvg(s, ui, sel) {
   const bars = s.months.map((m, i) => {
     const x = PL + i * bw, w = Math.min(bw * 0.62, 46), cx = x + (bw - w) / 2;
     let acc = 0;
-    const parts = regs.map(([k, c]) => {
-      const v = ui.khet ? s.total[i] : s.byRegion[k][i];
+    const vals = regs.map(([k]) => (ui.khet ? s.total[i] : s.byRegion[k][i]));
+    const topIdx = vals.map((v) => v > 0).lastIndexOf(true);
+    const parts = regs.map(([, c], j) => {
+      const v = vals[j];
       if (!v) return '';
       const y0 = y(acc), y1 = y(acc + v);
       acc += v;
-      return html`<rect x="${cx}" y="${y1}" width="${w}" height="${Math.max(y0 - y1 - 2, 1)}" fill="${c}" rx="${acc === s.total[i] ? 4 : 0}"/>`;
+      return html`<rect x="${cx}" y="${y1}" width="${w}" height="${Math.max(y0 - y1 - 2, 1)}" fill="${c}" rx="${j === topIdx ? 4 : 0}"/>`;
     });
     return html`<g class="bar-g" data-i="${i}" opacity="${i === sel ? 1 : 0.7}"><rect class="hit" x="${x}" y="${T}" width="${bw}" height="${BAR_H - T - B}"/>${parts}
       ${s.total[i] ? html`<text class="vlab" x="${cx + w / 2}" y="${y(s.total[i]) - 5}" text-anchor="middle">${short(s.total[i], ui.metric)}</text>` : ''}
-      <text class="axis${i === sel ? ' selm' : ''}" x="${x + bw / 2}" y="${BAR_H - 8}" text-anchor="middle">${thaiMonth(m)}</text></g>`;
+      <text class="axis${i === sel ? ' selm' : ''}" x="${x + bw / 2}" y="${BAR_H - 8}" text-anchor="middle">${monthLabel(s, i, sel, bw)}</text></g>`;
   });
   return html`<svg viewBox="0 0 ${W} ${BAR_H}" height="${BAR_H}" role="img" aria-label="กราฟแท่งรายเดือน">${grid}${bars}</svg>`;
 }
@@ -57,7 +67,7 @@ function lineSvg(s, ui, sel) {
   const pts = s.cum.map((v, i) => html`<g class="bar-g" data-i="${i}"><rect class="hit" x="${PL + i * bw}" y="${T}" width="${bw}" height="${LINE_H - T - B}"/>
     <circle cx="${x(i)}" cy="${y(v)}" r="${i === sel ? 6 : 4}" fill="${i === sel ? KHET_COLOR : '#0c1b1f'}" stroke="${KHET_COLOR}" stroke-width="2"/>
     ${i === sel || i === n - 1 ? html`<text class="vlab" x="${x(i)}" y="${y(v) - 10}" text-anchor="middle">${short(v, ui.metric)}</text>` : ''}
-    <text class="axis${i === sel ? ' selm' : ''}" x="${x(i)}" y="${LINE_H - 8}" text-anchor="middle">${thaiMonth(s.months[i])}</text></g>`);
+    <text class="axis${i === sel ? ' selm' : ''}" x="${x(i)}" y="${LINE_H - 8}" text-anchor="middle">${monthLabel(s, i, sel, bw)}</text></g>`);
   return html`<svg viewBox="0 0 ${W} ${LINE_H}" height="${LINE_H}" role="img" aria-label="กราฟเส้นยอดสะสม"><defs><linearGradient id="gr-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${KHET_COLOR}" stop-opacity=".28"/><stop offset="1" stop-color="${KHET_COLOR}" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#gr-area)"/><path d="${path}" fill="none" stroke="${KHET_COLOR}" stroke-width="2"/>${pts}</svg>`;
 }
 
@@ -86,7 +96,7 @@ export function growthTpl(series, ui) {
     <div class="kpi"><span>เทียบกับ ${cmpName}</span><b class="${cls(c.diff)}">${c.diff === null ? '—' : `${arrow(c.diff)} ${fmtD(c.diff, metric)}`}</b><small>${baseNote}</small></div>
     <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${cmpName}`}</small></div>
   </div>
-  ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
+  ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.filter(([k]) => k !== 'อื่น ๆ' || series.byRegion[k].some((v) => v > 0)).map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
     <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>`;
 }

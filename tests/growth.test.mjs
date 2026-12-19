@@ -115,3 +115,30 @@ test('row2Tpl keeps the unknown toggle while active even with zero unknown jobs'
   const active = String(row2Tpl([], { group: 'unknown' }, '2026-12-19'));
   assert.match(active, /data-group="unknown"[^>]*aria-pressed="true"/);
 });
+
+const nineMonths = () => growthSeries([row({ startDate: '2026-04-03', khet: 'กฟน.1' }), row({ startDate: '2026-12-02', khet: 'กฟต.2' })], 'count', '2026-12-19');
+const axisLabels = (out) => [...out.matchAll(/<text class="axis[^"]*"[^>]*text-anchor="middle">([^<]*)<\/text>/g)].map((m) => m[1]);
+
+test('narrow chart: month labels drop the year and thin out, selected/last kept', () => {
+  const s = nineMonths();
+  assert.equal(s.months.length, 9);
+  const labels = axisLabels(String(growthTpl(s, ui({ width: 324 }))));
+  assert.ok(labels.length > 0);
+  assert.ok(!labels.some((l) => /\d/.test(l)), 'no year suffix');
+  assert.ok(labels.filter(Boolean).length < 18, 'thinned');
+  assert.ok(labels.includes('ธ.ค.'));
+  const sel = axisLabels(String(growthTpl(s, ui({ width: 324, month: '2026-05' }))));
+  assert.ok(sel.includes('พ.ค.'));
+});
+
+test('wide chart keeps year in month labels', () => {
+  const labels = axisLabels(String(growthTpl(nineMonths(), ui({ width: 900 }))));
+  assert.ok(labels.includes('ธ.ค. 69'));
+});
+
+test('legend hides อื่น ๆ when it has no data', () => {
+  const s = growthSeries([row({ startDate: '2026-12-02', khet: 'กฟต.2' })], 'count', '2026-12-19');
+  assert.ok(!String(growthTpl(s, ui())).includes('อื่น ๆ'));
+  const s2 = growthSeries([row({ startDate: '2026-12-02', khet: null })], 'count', '2026-12-19');
+  assert.ok(String(growthTpl(s2, ui())).includes('อื่น ๆ'));
+});
