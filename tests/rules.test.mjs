@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { normalizeRows } from '../assets/js/data.js';
+import {
+  statusGroup, GROUP_LABEL, itemBucket, extraBucket, revenueByMoney, revenueByType,
+  countByGroup, byKhet, dueInfo, upcoming,
+} from '../assets/js/rules.js';
+
+const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
+
+test('statusGroup', () => {
+  const cases = {
+    'รอออกใบแจ้งหนี้ (0/3)': 'pending', 'ไม่มีรายการเรียกเก็บ': 'pending',
+    'ออกใบแจ้งหนี้แล้ว รอชำระ (2/3)': 'collecting', 'ชำระแล้ว 1/3 รายการ': 'collecting',
+    'ชำระครบทุกรายการ (3/3)': 'done', 'ชำระครบทุกรายการ (4/4)': 'done',
+    '  ชำระครบทุกรายการ (3/3) ': 'done', '': 'unknown', 'ยกเลิก': 'unknown',
+  };
+  for (const [s, g] of Object.entries(cases)) assert.equal(statusGroup(s), g, s);
+  assert.deepEqual(GROUP_LABEL, { pending: 'คงค้าง', collecting: 'ระหว่างเก็บเงิน', done: 'เก็บเงินครบ', unknown: 'ไม่ทราบสถานะ' });
+});
+
+test('buckets', () => {
+  assert.equal(itemBucket('ชำระแล้ว (ออกใบเสร็จ)'), 'collected');
+  assert.equal(itemBucket('ออกใบแจ้งหนี้แล้ว รอชำระ'), 'awaiting');
+  for (const s of ['รอออกใบแจ้งหนี้', 'รอออกใบแจ้งหนี้ค่ามิเตอร์', 'รอออกใบแจ้งหนี้ TOU']) assert.equal(itemBucket(s), 'unbilled');
+  assert.equal(itemBucket('-'), null); assert.equal(itemBucket(''), null);
+  assert.equal(extraBucket(0, null, null), null);
+  assert.equal(extraBucket(5000, '2026-07-01', '2026-07-10'), 'collected');
+  assert.equal(extraBucket(5000, '2026-07-01', null), 'awaiting');
+  assert.equal(extraBucket(5000, null, null), 'unbilled');
+});
+
+test('revenueByMoney on fixture (hand-computed)', () => {
+  const r = revenueByMoney(rows);
+  // collected: 004 y1 5,000 + 005 all three 402,750 + 006 y1-y3 316,750 + 006 extra 25,000 (paid) = 749,500
+  assert.equal(r.collected, 749500);
+  // awaiting: 001 y1 7,750 + 003 y1+y2 457,750 + 004 y2 210,000 + 007 extra 18,000 (invoiced, unpaid)
+  //           + dup-a/dup-b/xss y1 7,750 each = 716,750
+  assert.equal(r.awaiting, 716750);
+  // unbilled: 001 332,000 + 003 8,500 + 004 6,000 + 007 154,200 + 008 (3,550+90,000+12,000 extra) 105,550
+  //           + dup-a 105,000 + dup-b 125,000 + xss 50,000 = 886,250
+  assert.equal(r.unbilled, 886250);
+  // total: sum of row totals = 2,352,500 (= 749,500 + 716,750 + 886,250)
+  assert.equal(r.total, 2352500);
+  assert.equal(r.mismatch, false);
+});
+
+test('revenueByType on fixture (hand-computed)', () => {
+  // y1: 7,750 x7 (001,003,005,006,dup-a,dup-b,xss) + 5,000 + 4,200 + 3,550 = 67,000
+  // y2: 320+450+210+380+300+150+90+100+120+50 (thousand) = 2,170,000
+  // y3: 12,000+8,500+6,000+15,000+9,000+5,000+5,000 = 60,500
+  // extra: 25,000 + 18,000 + 12,000 = 55,000
+  assert.deepEqual(revenueByType(rows), { y1: 67000, y2: 2170000, y3: 60500, extra: 55000 });
+});
+
+test('countByGroup on fixture', () => {
+  // pending: 002, 008, 009; collecting: 001,003,004,007,dup-a,dup-b,xss; done: 005,006; unknown: edge
+  assert.deepEqual(countByGroup(rows), { pending: 3, collecting: 7, done: 2, unknown: 1 });
+});
+
+test('byKhet on fixture', () => {
+  assert.deepEqual(byKhet(rows), [
+    { khet: 'กฟฟ.สวรรคโลก', pending: 0, collecting: 4, done: 2, unknown: 0, count: 6 },
+    { khet: 'กฟฟ.ตาก', pending: 1, collecting: 1, done: 0, unknown: 0, count: 2 },
+    { khet: 'กฟฟ.พิษณุโลก', pending: 1, collecting: 1, done: 0, unknown: 0, count: 2 },
+    { khet: 'กฟฟ.ศรีสัชนาลัย', pending: 1, collecting: 1, done: 0, unknown: 0, count: 2 },
+    { khet: 'ไม่ระบุเขต', pending: 0, collecting: 0, done: 0, unknown: 1, count: 1 },
+  ]);
+});
+
+test('dueInfo', () => {
+  assert.equal(dueInfo({ targetDate: '2026-12-17', actualCompletionDate: null }, '2026-12-19').kind, 'overdue');
+  assert.equal(dueInfo({ targetDate: '2026-12-17', actualCompletionDate: null }, '2026-12-19').days, -2);
+  assert.equal(dueInfo({ targetDate: '2027-01-02', actualCompletionDate: null }, '2026-12-19').kind, 'soon');
+  assert.equal(dueInfo({ targetDate: '2027-01-02', actualCompletionDate: null }, '2026-12-19').days, 14);
+  assert.equal(dueInfo({ targetDate: '2027-01-03', actualCompletionDate: null }, '2026-12-19').kind, null);
+  assert.equal(dueInfo({ targetDate: '2026-12-19', actualCompletionDate: null }, '2026-12-19').kind, 'soon');
+  assert.equal(dueInfo({ targetDate: '2026-12-01', actualCompletionDate: '2026-12-05' }, '2026-12-19').kind, null);
+  assert.deepEqual(dueInfo({ targetDate: null, actualCompletionDate: null }, '2026-12-19'), { kind: null, days: null });
+});
+
+test('upcoming on fixture', () => {
+  // today 2026-12-19: 001 overdue (-9); soon: 006 (6 d), 002 (9 d), dup-a (11 d)
+  const refs = upcoming(rows, '2026-12-19').map((r) => r.ref);
+  assert.deepEqual(refs, ['CJ-TEST-2569-001', 'CJ-TEST-2569-006', 'CJ-TEST-2569-002', 'dup-a']);
+  assert.equal(upcoming(rows, '2026-12-19', 2).length, 2);
+});
