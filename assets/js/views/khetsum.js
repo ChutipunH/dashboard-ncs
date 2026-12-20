@@ -8,6 +8,8 @@ const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximum
 const num = (n) => (n ? n.toLocaleString('en-US') : '0');
 const amt = (n) => (Math.abs(n) >= 0.005 ? money.format(n) : '–');
 const MONEY_KEYS = ['y1', 'y2', 'y3', 'extra'];
+// 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)' -> name, then the request code on its own line, as on the paper report
+const headLabel = (s) => { const m = /^(.*?) (\(.*\))$/.exec(s); return m ? html`${m[1]}<br><small>${m[2]}</small>` : s; };
 
 const cells = (e) => html`<td>${num(e.count)}</td><td>${num(e.powered)}</td><td>${num(e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${amt(e[k])}</td>`)}<td class="t">${amt(e.total)}</td>`;
 
@@ -30,7 +32,7 @@ export function khetSumTpl(summary, ui = {}) {
   return html`${head}
   <div class="ov-sum-scroll"><table class="ov-sumt">
     <thead><tr><th rowspan="2" scope="col">เขต</th><th rowspan="2" scope="col">จำนวนงาน</th><th rowspan="2" scope="col">จ่ายไฟแล้ว</th><th rowspan="2" scope="col">ระหว่างดำเนินงาน</th><th colspan="5" scope="colgroup" class="grp">รับชำระเงินแล้ว (บาท)</th></tr>
-    <tr>${MONEY_KEYS.map((k) => html`<th scope="col">${ITEM_LABEL[k]}</th>`)}<th scope="col">รวม</th></tr></thead>
+    <tr>${MONEY_KEYS.map((k) => html`<th scope="col">${headLabel(ITEM_LABEL[k])}</th>`)}<th scope="col">รวม</th></tr></thead>
     <tbody>${summary.rows.map((e) => html`<tr${ui.khet === e.khet ? raw(' class="sel"') : ''}>
       <th scope="row">${e.khet === NO_KHET ? e.khet : html`<button type="button" class="ov-sumk" data-sumkhet="${e.khet}" aria-pressed="${ui.khet === e.khet ? 'true' : 'false'}">${e.khet}</button>`}</th>${cells(e)}</tr>`)}</tbody>
     <tfoot><tr><th scope="row">รวม</th>${cells(summary.sum)}</tr></tfoot>

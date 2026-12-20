@@ -43,7 +43,7 @@ test('buckets: งานเพิ่ม follows its invoice and pay dates', () =
 test('itemsOf lists the four งวด in order with labels', () => {
   const its = itemsOf(rows[0]);
   assert.deepEqual(its.map((i) => i.key), ['y1', 'y2', 'y3', 'extra']);
-  assert.deepEqual(its.map((i) => i.label), ['Y1 งานมิเตอร์', 'Y2 ก่อสร้าง/หม้อแปลง', 'Y3 บริการอื่น ๆ', 'งานเพิ่ม']);
+  assert.deepEqual(its.map((i) => i.label), ['รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า (คำร้อง Y1)', 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)', 'ค่า Hotline เชื่อมสาย (คำร้อง Y3)', 'งานเพิ่ม']);
   assert.deepEqual(itemsOf({}).map((i) => [i.amount, i.bucket]), [[0, null], [0, null], [0, null], [0, null]]);
   assert.deepEqual(BUCKET_LABEL, { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกใบแจ้งหนี้' });
 });

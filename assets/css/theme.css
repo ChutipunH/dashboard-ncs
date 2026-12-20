@@ -220,6 +220,7 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .ov-sumt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ov-sumt th,.ov-sumt td{padding:8px 12px;text-align:right;border-bottom:1px solid rgba(255,255,255,.07)}
 .ov-sumt thead th{font-size:12px;font-weight:600;color:#c4d6d4;text-align:center;vertical-align:bottom;background:rgba(3,12,16,.35)}
+.ov-sumt thead small{font-size:11px;font-weight:400;opacity:.75}
 .ov-sumt thead th.grp{border-bottom-color:rgba(130,236,228,.25);color:#82ece4}
 .ov-sumt tbody th,.ov-sumt tfoot th{text-align:left;font-weight:600}
 .ov-sumt th[scope="row"]{position:sticky;left:0;z-index:1;background:rgba(9,24,28,.96)}

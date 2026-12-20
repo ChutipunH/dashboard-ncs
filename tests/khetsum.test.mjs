@@ -22,7 +22,8 @@ test('khetSummary since the start: every job, all money paid, cancelled left out
   // rows follow the khet order, then anything outside the 12 khets
   const known = s.rows.map((e) => KHETS.indexOf(e.khet)).filter((i) => i >= 0);
   assert.deepEqual(known, [...known].sort((a, b) => a - b));
-  assert.ok(s.rows.every((e) => e.count > 0));
+  // all 12 khets are listed, even with no jobs
+  assert.deepEqual(s.rows.slice(0, 12).map((e) => e.khet), KHETS);
 });
 
 test('khetSummary for a month counts jobs with a payment in that month and only that money', () => {
@@ -36,8 +37,11 @@ test('khetSummary for a month counts jobs with a payment in that month and only 
   const money = paid.flatMap((r) => paidIn(r, m)).reduce((n, i) => n + i.amount, 0);
   assert.ok(Math.abs(s.sum.total - money) < 0.005);
   assert.equal(s.sum.powered + s.sum.working, s.sum.count);
-  assert.deepEqual(khetSummary(rows, '1999-01').rows, []);
-  assert.equal(khetSummary(rows, '1999-01').sum.count, 0);
+  const none = khetSummary(rows, '1999-01');
+  assert.deepEqual(none.rows.map((e) => e.khet), KHETS, 'a month without payments still lists every khet');
+  assert.ok(none.rows.every((e) => e.count === 0 && e.total === 0));
+  assert.equal(none.sum.count, 0);
+  assert.equal(s.rows.length, KHETS.length + s.rows.filter((e) => !KHETS.includes(e.khet)).length);
 });
 
 test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empty month', () => {
@@ -45,7 +49,8 @@ test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empt
   const out = String(khetSumTpl(s, { mode: 'all', month: '2026-12', months: payMonths(rows), khet: s.rows[0].khet, today: '2026-12-19' }));
   assert.match(out, /<table/);
   assert.match(out, /รับชำระเงินแล้ว \(บาท\)/);
-  assert.match(out, /Y1 งานมิเตอร์/);
+  assert.match(out, /<th scope="col">รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า<br><small>\(คำร้อง Y1\)<\/small><\/th>/);
+  assert.match(out, /ค่า Hotline เชื่อมสาย<br><small>\(คำร้อง Y3\)/);
   assert.match(out, /งานเพิ่ม/);
   assert.match(out, /data-summode="all"[^>]*aria-pressed="true"/);
   assert.match(out, new RegExp(`<tr class="sel">\\s*<th[^>]*><button[^>]*data-sumkhet="${s.rows[0].khet.replace('.', '\\.')}"`));
@@ -55,5 +60,6 @@ test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empt
   const month = String(khetSumTpl(khetSummary(rows, '1999-01'), { mode: 'month', month: '1999-01', months: ['1999-01'], today: '2026-12-19' }));
   assert.match(month, /<select[^>]*id="ov-summonth"/);
   assert.match(month, /<option value="1999-01" selected>ม\.ค\. 2542<\/option>/);
-  assert.match(month, /ไม่มีการรับชำระในเดือนนี้/);
+  assert.equal((month.match(/data-sumkhet=/g) || []).length, KHETS.length, 'every khet row, all zero');
+  assert.match(month, /<tfoot>[\s\S]*<td>0<\/td>/);
 });

@@ -15,7 +15,7 @@ const hrefs = (out) => [...out.matchAll(/href="#\/job\/([^"]+)"/g)].map((m) => d
 test('detail: with coords', () => {
   const r = rows.find((x) => x.lat != null && x.lng != null);
   const d = String(detailView.render(state, parseHash('#/job/' + encodeURIComponent(r.id))));
-  for (const s of ['Y1 งานมิเตอร์', 'Y2 ก่อสร้าง/หม้อแปลง', 'Y3 บริการอื่น ๆ', 'งานเพิ่ม']) assert.match(d, new RegExp(s));
+  for (const s of ['รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า (คำร้อง Y1)', 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)', 'ค่า Hotline เชื่อมสาย (คำร้อง Y3)', 'งานเพิ่ม']) assert.ok(d.includes(s), s);
   assert.match(d, /https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=17\.\d+,9\d\.\d+/);
   assert.match(d, /กลับ/);
   assert.ok(!/NaN|undefined/.test(d));

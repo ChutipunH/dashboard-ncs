@@ -38,7 +38,8 @@ export function statusGroup(status) {
 
 // งวด and ช่องเงิน (see GLOSSARY.md). Y1–Y3 follow the status text in Excel; งานเพิ่ม has none,
 // so it follows its invoice and pay dates.
-const ITEMS = [['y1', 'Y1 งานมิเตอร์'], ['y2', 'Y2 ก่อสร้าง/หม้อแปลง'], ['y3', 'Y3 บริการอื่น ๆ'], ['extra', 'งานเพิ่ม']];
+// names as in the PEA paper report (owner, 2026-12-20)
+const ITEMS = [['y1', 'รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า (คำร้อง Y1)'], ['y2', 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)'], ['y3', 'ค่า Hotline เชื่อมสาย (คำร้อง Y3)'], ['extra', 'งานเพิ่ม']];
 export const ITEM_LABEL = Object.fromEntries(ITEMS);
 export const BUCKETS = ['collected', 'awaiting', 'unbilled'];
 export const BUCKET_LABEL = { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกใบแจ้งหนี้' };
@@ -162,15 +163,17 @@ export function upcoming(rows, today, n = 5) {
 // Per-khet summary like the paper report: jobs, power-on, and money paid per งวด kind.
 // No month: every job (paid or not) and all money paid. With a month ('YYYY-MM'): only jobs with a
 // payment dated in that month, and only that month's money. งานยกเลิก are never counted.
+// All 12 khets are always listed (zeros included); other khet codes follow when they have jobs.
 const SUM_KEYS = ['count', 'powered', 'working', 'y1', 'y2', 'y3', 'extra', 'total'];
 export function khetSummary(rows, month = null) {
-  const by = new Map();
+  const blank = (khet) => ({ khet, ...Object.fromEntries(SUM_KEYS.map((k) => [k, 0])) });
+  const by = new Map(KHETS.map((k) => [k, blank(k)]));
   for (const row of rows) {
     if (isCancelled(row)) continue;
     const paid = itemsOf(row).filter((it) => it.bucket === 'collected' && (!month || String(it.pay ?? '').startsWith(month)));
     if (month && !paid.length) continue;
     const khet = row.khet || NO_KHET;
-    const e = by.get(khet) ?? { khet, ...Object.fromEntries(SUM_KEYS.map((k) => [k, 0])) };
+    const e = by.get(khet) ?? blank(khet);
     e.count++;
     if (row.powerOn === 'จ่ายไฟแล้ว') e.powered++; else e.working++;
     for (const it of paid) { e[it.key] += it.amount; e.total += it.amount; }
