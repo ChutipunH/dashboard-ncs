@@ -1,4 +1,4 @@
-import { itemBucket } from './rules.js';
+import { itemsOf } from './rules.js';
 
 const REGION_KEYS = ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.'];
 const OTHER = 'อื่น ๆ';
@@ -24,6 +24,7 @@ export function thaiMonth(ym, long = false) {
 
 export function growthSeries(rows, metric, today) {
   const pts = [];
+  const undated = { count: 0, amount: 0 }; // ชำระแล้ว but no pay date: counted in totals, cannot be placed on a month
   for (const r of rows) {
     const p4 = String(r.khet ?? '').slice(0, 4);
     const reg = REGION_KEYS.includes(p4) ? p4 : OTHER;
@@ -31,9 +32,10 @@ export function growthSeries(rows, metric, today) {
       const ym = ymOf(r.startDate);
       if (ym) pts.push([ym, reg, 1]);
     } else {
-      for (const k of ['y1', 'y2', 'y3']) {
-        const amt = Number(r.amounts?.[k]);
-        if (itemBucket(r.st?.[k]) === 'collected' && r.pay?.[k] && Number.isFinite(amt)) pts.push([ymOf(r.pay[k]), reg, amt]);
+      for (const it of itemsOf(r)) {
+        if (it.bucket !== 'collected') continue;
+        if (it.pay) pts.push([ymOf(it.pay), reg, it.amount]);
+        else { undated.count++; undated.amount += it.amount; }
       }
     }
   }
@@ -45,7 +47,7 @@ export function growthSeries(rows, metric, today) {
   const total = months.map((_, i) => Object.values(byRegion).reduce((n, a) => n + a[i], 0));
   const cum = [];
   total.reduce((acc, v, i) => (cum[i] = acc + v), 0);
-  return { months, byRegion, total, cum };
+  return { months, byRegion, total, cum, undated };
 }
 
 export function growthCompare(series, i, mode) {

@@ -1,18 +1,14 @@
 import { html, raw } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters } from '../filters.js';
-import { GROUP_LABEL, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
+import { GROUP_LABEL, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
 import { createThaiMap, loadOutline, loadKhets } from './thmap.js';
 
 const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
 const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
-const MONEY = [
-  ['collected', 'รับชำระแล้ว', COLORS.done],
-  ['awaiting', 'รอชำระ', COLORS.collecting],
-  ['unbilled', 'ยังไม่ออกบิล', COLORS.pending],
-];
+const MONEY = BUCKETS.map((b) => [b, BUCKET_LABEL[b], COLORS[BUCKET_GROUP[b]]]);
 const R = 52;
 const CIRC = 2 * Math.PI * R;
 const GAP = 2;

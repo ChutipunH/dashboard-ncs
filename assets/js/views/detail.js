@@ -1,10 +1,8 @@
 import { html } from '../html.js';
 import { baht, thaiDate } from '../format.js';
 import { buildHash } from '../filters.js';
-import { GROUP_LABEL, statusGroup, itemBucket, extraBucket } from '../rules.js';
+import { GROUP_LABEL, statusGroup, itemsOf, BUCKET_LABEL, BUCKET_GROUP } from '../rules.js';
 
-const ITEMS = [['y1', 'Y1 งานมิเตอร์'], ['y2', 'Y2 ก่อสร้าง/หม้อแปลง'], ['y3', 'Y3 บริการอื่น ๆ'], ['extra', 'งานเพิ่ม']];
-const BUCKET = { collected: ['รับชำระแล้ว', 'done'], awaiting: ['รอชำระ', 'collecting'], unbilled: ['ยังไม่ออกบิล', 'pending'] };
 const DASH = '–';
 
 const dateOr = (d) => (d ? thaiDate(d) : DASH);
@@ -12,10 +10,9 @@ const dateOr = (d) => (d ? thaiDate(d) : DASH);
 const textOrDate = (v) => (v == null ? DASH : /^\d{4}-\d{2}-\d{2}$/.test(v) ? thaiDate(v) : v);
 const val = (v) => (v == null || v === '' ? DASH : v);
 
-function badge(row, k) {
-  const b = k === 'extra' ? extraBucket(row.amounts.extra, row.inv.extra, row.pay.extra) : itemBucket(row.st[k]);
-  if (b) return html`<span class="badge st-${BUCKET[b][1]}">${BUCKET[b][0]}</span>`;
-  return html`<span class="lbl">${k === 'extra' ? DASH : val(row.st[k])}</span>`;
+function badge(it) {
+  if (it.bucket) return html`<span class="badge st-${BUCKET_GROUP[it.bucket]}">${BUCKET_LABEL[it.bucket]}</span>`;
+  return html`<span class="lbl">${val(it.status)}</span>`;
 }
 
 export function render(state, route) {
@@ -57,9 +54,9 @@ export function render(state, route) {
 </div>
 <div class="dt-col dt-b">
 <section class="card"><h3 class="ov-h">ตารางเงิน · รวม ${baht(row.total)}</h3>
-  ${ITEMS.map(([k, label]) => html`<div class="dt-money">
-    <div class="dt-mtop"><span>${label}</span><b>${baht(row.amounts[k])}</b></div>
-    <div class="dt-mbot">${badge(row, k)}<span class="lbl">ออกบิล ${dateOr(row.inv[k])} · ชำระ ${dateOr(row.pay[k])}</span></div>
+  ${itemsOf(row).map((it) => html`<div class="dt-money">
+    <div class="dt-mtop"><span>${it.label}</span><b>${baht(it.amount)}</b></div>
+    <div class="dt-mbot">${badge(it)}<span class="lbl">ออกบิล ${dateOr(it.inv)} · ชำระ ${dateOr(it.pay)}</span></div>
   </div>`)}
 </section>
 ${hasCoords ? html`<a class="btn dt-map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=${row.lat},${row.lng}">เปิดใน Google Maps</a>` : ''}

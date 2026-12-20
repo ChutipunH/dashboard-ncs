@@ -98,7 +98,8 @@ export function growthTpl(series, ui) {
   </div>
   ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.filter(([k]) => k !== 'อื่น ๆ' || series.byRegion[k].some((v) => v > 0)).map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
-    <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>`;
+    <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
+  ${metric === 'money' && series.undated?.count > 0 ? html`<p class="g-note">มี ${series.undated.count} งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ (${baht(Math.round(series.undated.amount))}) จึงยังไม่อยู่ในกราฟ</p>` : ''}`;
 }
 
 function tipHtml(series, ui, kind, i) {

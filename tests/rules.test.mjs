@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import {
-  statusGroup, GROUP_LABEL, itemBucket, extraBucket, revenueByMoney,
+  statusGroup, GROUP_LABEL, itemsOf, BUCKET_LABEL, revenueByMoney,
   countByGroup, byKhet, dueInfo, upcoming, REGIONS, khetGroups,
 } from '../assets/js/rules.js';
 
@@ -20,15 +20,32 @@ test('statusGroup', () => {
   assert.deepEqual(GROUP_LABEL, { pending: 'คงค้าง', collecting: 'ระหว่างชำระ', done: 'ชำระครบ', unknown: 'ไม่ทราบสถานะ' });
 });
 
-test('buckets', () => {
-  assert.equal(itemBucket('ชำระแล้ว (ออกใบเสร็จ)'), 'collected');
-  assert.equal(itemBucket('ออกใบแจ้งหนี้แล้ว รอชำระ'), 'awaiting');
-  for (const s of ['รอออกใบแจ้งหนี้', 'รอออกใบแจ้งหนี้ค่ามิเตอร์', 'รอออกใบแจ้งหนี้ TOU']) assert.equal(itemBucket(s), 'unbilled');
-  assert.equal(itemBucket('-'), null); assert.equal(itemBucket(''), null);
-  assert.equal(extraBucket(0, null, null), null);
-  assert.equal(extraBucket(5000, '2026-07-01', '2026-07-10'), 'collected');
-  assert.equal(extraBucket(5000, '2026-07-01', null), 'awaiting');
-  assert.equal(extraBucket(5000, null, null), 'unbilled');
+const stBucket = (st) => itemsOf({ st: { y1: st }, amounts: { y1: 1 } })[0].bucket;
+const extra = (amount, inv, pay) => itemsOf({ amounts: { extra: amount }, inv: { extra: inv }, pay: { extra: pay } })[3];
+
+test('buckets: Y1–Y3 follow the Excel status text', () => {
+  assert.equal(stBucket('ชำระแล้ว (ออกใบเสร็จ)'), 'collected');
+  assert.equal(stBucket('ออกใบแจ้งหนี้แล้ว รอชำระ'), 'awaiting');
+  for (const s of ['รอออกใบแจ้งหนี้', 'รอออกใบแจ้งหนี้ค่ามิเตอร์', 'รอออกใบแจ้งหนี้ TOU']) assert.equal(stBucket(s), 'unbilled');
+  assert.equal(stBucket('-'), null); assert.equal(stBucket(''), null); assert.equal(stBucket(null), null);
+  // the status decides even when the pay date is missing (GLOSSARY: ช่องเงิน)
+  assert.equal(itemsOf({ st: { y2: 'ชำระแล้ว' }, amounts: { y2: 500 }, pay: { y2: null } })[1].bucket, 'collected');
+});
+
+test('buckets: งานเพิ่ม follows its invoice and pay dates', () => {
+  assert.equal(extra(0, null, null).bucket, null);
+  assert.equal(extra(5000, '2026-07-01', '2026-07-10').bucket, 'collected');
+  assert.equal(extra(5000, '2026-07-01', null).bucket, 'awaiting');
+  assert.equal(extra(5000, null, null).bucket, 'unbilled');
+  assert.equal(extra(5000, null, null).status, null);
+});
+
+test('itemsOf lists the four งวด in order with labels', () => {
+  const its = itemsOf(rows[0]);
+  assert.deepEqual(its.map((i) => i.key), ['y1', 'y2', 'y3', 'extra']);
+  assert.deepEqual(its.map((i) => i.label), ['Y1 งานมิเตอร์', 'Y2 ก่อสร้าง/หม้อแปลง', 'Y3 บริการอื่น ๆ', 'งานเพิ่ม']);
+  assert.deepEqual(itemsOf({}).map((i) => [i.amount, i.bucket]), [[0, null], [0, null], [0, null], [0, null]]);
+  assert.deepEqual(BUCKET_LABEL, { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกบิล' });
 });
 
 test('revenueByMoney on fixture (hand-computed)', () => {

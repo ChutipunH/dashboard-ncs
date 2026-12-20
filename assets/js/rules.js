@@ -22,7 +22,15 @@ export function statusGroup(status) {
   return 'unknown';
 }
 
-export function itemBucket(st) {
+// งวด and ช่องเงิน (see GLOSSARY.md). Y1–Y3 follow the status text in Excel; งานเพิ่ม has none,
+// so it follows its invoice and pay dates.
+const ITEMS = [['y1', 'Y1 งานมิเตอร์'], ['y2', 'Y2 ก่อสร้าง/หม้อแปลง'], ['y3', 'Y3 บริการอื่น ๆ'], ['extra', 'งานเพิ่ม']];
+export const BUCKETS = ['collected', 'awaiting', 'unbilled'];
+export const BUCKET_LABEL = { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกบิล' };
+// the status group whose colour a bucket borrows
+export const BUCKET_GROUP = { collected: 'done', awaiting: 'collecting', unbilled: 'pending' };
+
+function statusBucket(st) {
   const s = String(st ?? '').trim();
   if (s.startsWith('ชำระแล้ว')) return 'collected';
   if (s.startsWith('ออกใบแจ้งหนี้แล้ว')) return 'awaiting';
@@ -30,22 +38,30 @@ export function itemBucket(st) {
   return null;
 }
 
-export function extraBucket(amount, inv, pay) {
-  if (!(Number(amount) > 0)) return null;
+function datesBucket(amount, inv, pay) {
+  if (!(amount > 0)) return null;
   if (pay) return 'collected';
   if (inv) return 'awaiting';
   return 'unbilled';
 }
 
+// The four งวด of a job: { key, label, amount, bucket (null when it has none), status, inv, pay }.
+export function itemsOf(row) {
+  return ITEMS.map(([key, label]) => {
+    const n = Number(row?.amounts?.[key]);
+    const amount = Number.isFinite(n) ? n : 0;
+    const inv = row?.inv?.[key] ?? null;
+    const pay = row?.pay?.[key] ?? null;
+    const status = key === 'extra' ? null : (row?.st?.[key] ?? null);
+    const bucket = key === 'extra' ? datesBucket(amount, inv, pay) : statusBucket(status);
+    return { key, label, amount, bucket, status, inv, pay };
+  });
+}
+
 export function revenueByMoney(rows) {
   const r = { collected: 0, awaiting: 0, unbilled: 0, total: 0, mismatch: false };
   for (const row of rows) {
-    for (const k of ['y1', 'y2', 'y3']) {
-      const b = itemBucket(row.st[k]);
-      if (b) r[b] += row.amounts[k];
-    }
-    const eb = extraBucket(row.amounts.extra, row.inv.extra, row.pay.extra);
-    if (eb) r[eb] += row.amounts.extra;
+    for (const it of itemsOf(row)) if (it.bucket) r[it.bucket] += it.amount;
     r.total += row.total;
   }
   r.mismatch = Math.abs(r.collected + r.awaiting + r.unbilled - r.total) > 0.5;

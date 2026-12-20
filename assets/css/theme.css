@@ -336,6 +336,7 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .g-leg{display:flex;gap:14px;font-size:12px;color:#c4d6d4;margin:8px 0 0;flex-wrap:wrap}
 .g-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .g-empty{color:#8fb3b0;font-size:14px;padding:30px 0;text-align:center}
+.g-note{color:#ffd27a;font-size:12px;margin:10px 0 0}
 .ov-growth .chart{width:100%;margin-top:6px}
 .ov-growth .chart svg{display:block;width:100%;overflow:visible}
 .ov-growth .chart .ttl{font-size:12px;color:#c4d6d4;margin:12px 0 2px}

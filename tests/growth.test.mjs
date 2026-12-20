@@ -40,17 +40,29 @@ test('growthSeries extends to today month even when data ends earlier', () => {
   assert.deepEqual(s.months, ['2026-12', '2027-01', '2027-02']);
 });
 
-test('growthSeries money counts only collected items with pay date', () => {
+test('growthSeries money: collected งวด by pay month, งานเพิ่ม included', () => {
   const r = row({
     khet: 'กฟฉ.3',
     amounts: { y1: 100, y2: 200, y3: 400, extra: 800 },
+    inv: { y1: null, y2: null, y3: null, extra: '2026-11-01' },
     pay: { y1: '2026-10-10', y2: '2026-11-05', y3: null, extra: '2026-11-06' },
-    st: { y1: 'ชำระแล้ว', y2: 'ออกใบแจ้งหนี้แล้ว', y3: 'ชำระแล้ว', extra: 'ชำระแล้ว' },
+    st: { y1: 'ชำระแล้ว', y2: 'ออกใบแจ้งหนี้แล้ว', y3: 'ชำระแล้ว' },
   });
   const s = growthSeries([r], 'money', '2026-11-20');
   assert.deepEqual(s.months, ['2026-10', '2026-11']);
-  assert.deepEqual(s.byRegion['กฟฉ.'], [100, 0]);
-  assert.deepEqual(s.cum, [100, 100]);
+  assert.deepEqual(s.byRegion['กฟฉ.'], [100, 800]);
+  assert.deepEqual(s.cum, [100, 900]);
+  // y3 says ชำระแล้ว but has no pay date: counted in totals, reported as undated
+  assert.deepEqual(s.undated, { count: 1, amount: 400 });
+});
+
+test('growthTpl money mode notes undated งวด only when there are some', () => {
+  const r = row({ khet: 'กฟน.1', amounts: { y1: 100, y2: 400, y3: 0, extra: 0 },
+    pay: { y1: '2026-10-10', y2: null, y3: null, extra: null }, st: { y1: 'ชำระแล้ว', y2: 'ชำระแล้ว', y3: '' } });
+  const s = growthSeries([r], 'money', '2026-11-20');
+  assert.match(String(growthTpl(s, { metric: 'money', cmp: 'prev', month: null, khet: null, today: '2026-11-20', width: 800 })), /มี 1 งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ \(฿400\)/);
+  const ok = growthSeries([{ ...r, st: { y1: 'ชำระแล้ว', y2: '', y3: '' } }], 'money', '2026-11-20');
+  assert.doesNotMatch(String(growthTpl(ok, { metric: 'money', cmp: 'prev', month: null, khet: null, today: '2026-11-20', width: 800 })), /g-note/);
 });
 
 test('growthCompare', () => {
@@ -141,4 +153,13 @@ test('legend hides อื่น ๆ when it has no data', () => {
   assert.ok(!String(growthTpl(s, ui())).includes('อื่น ๆ'));
   const s2 = growthSeries([row({ startDate: '2026-12-02', khet: null })], 'count', '2026-12-19');
   assert.ok(String(growthTpl(s2, ui())).includes('อื่น ๆ'));
+});
+
+test('money growth adds up to the hero ยอดรับชำระ (plus undated งวด)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { normalizeRows } = await import('../assets/js/data.js');
+  const { revenueByMoney } = await import('../assets/js/rules.js');
+  const fx = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
+  const s = growthSeries(fx, 'money', '2026-12-19');
+  assert.equal(s.cum.at(-1) + s.undated.amount, revenueByMoney(fx).collected);
 });
