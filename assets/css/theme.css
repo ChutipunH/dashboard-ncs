@@ -383,3 +383,4 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 }
 /* clicking a khet or province area must not leave the browser's focus box on the map (keyboard focus keeps it) */
 #ov-map path.leaflet-interactive:focus:not(:focus-visible){outline:none}
+@media print{.rv{opacity:1!important;transform:none!important}}

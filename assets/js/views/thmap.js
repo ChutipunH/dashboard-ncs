@@ -157,7 +157,8 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
         p.bindTooltip(khetTipHtml(k.code, 0), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
         p.on('mouseover', () => { if (selected !== k.code) p.setStyle({ fillOpacity: 0.07 }); });
         p.on('mouseout', () => p.setStyle({ fillOpacity: 0 }));
-        p.on('click', () => onKhetClick(k.code));
+        // inside the selected khet clicks belong to its provinces; a thin gap between their outlines must not clear the khet
+        p.on('click', () => { if (selected === k.code && provHits.length) return; onKhetClick(k.code); });
         hits.push({ code: k.code, p });
       }
     }

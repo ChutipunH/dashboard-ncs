@@ -149,3 +149,15 @@ test('map: pointing at a pin opens its card without moving the map (mouse device
   pin.fire('mouseover');
   assert.equal(pin.pop.open, false); // touch: tap as before
 });
+
+test('map: inside the selected khet, a click that misses every province does not clear the khet', async () => {
+  const L = fakeLeaflet(); const g = deferredGeo(); const got = [];
+  const h = mountThaiMap(el(), { rows: ROWS, L, loadGeo: g.load, onKhetClick: (k) => got.push(k) });
+  g.resolve(); await tick();
+  const khetHit = (code) => L.maps[0].of('polygon').find((p) => p.opts.className === 'kh-hit' && p.tooltip.includes(code));
+  h.setKhet('กฟน.1');
+  khetHit('กฟน.1').fire('click');
+  assert.deepEqual(got, []);
+  khetHit('กฟต.2').fire('click'); // another khet still switches
+  assert.deepEqual(got, ['กฟต.2']);
+});
