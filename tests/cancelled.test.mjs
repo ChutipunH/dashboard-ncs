@@ -44,7 +44,7 @@ test('overview shows how many jobs were cancelled and lists them only when asked
   assert.ok(!all.jobs.includes('#/job/B005'));
   const only = regions(state, { group: 'cancelled' });
   assert.ok(only.jobs.includes('#/job/B005'));
-  assert.match(only.jobs, /งาน · 1 งาน/);
+  assert.match(only.jobs, /งานยกเลิก · 1 งาน/);
   assert.match(only.jobs, /badge st-cancelled">ยกเลิก</);
   assert.deepEqual(parseHash('#/?group=cancelled').filters, { group: 'cancelled' });
   assert.ok(!mapRows(rows, {}).includes(cx));

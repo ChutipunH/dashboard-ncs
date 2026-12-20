@@ -160,6 +160,9 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
         p.on('mouseout', () => p.setStyle({ fillOpacity: 0 }));
         // inside the selected khet clicks belong to its provinces; a thin gap between their outlines must not clear the khet
         p.on('click', () => { if (selected === k.code && provHits.length) return; onKhetClick(k.code); });
+        // the khet bars and the summary table are the keyboard path to a khet; these shapes stay out of the tab order
+        const el = p.getElement?.();
+        if (typeof el?.setAttribute === 'function') { el.setAttribute('tabindex', '-1'); el.setAttribute('aria-label', `เขต ${k.code}`); }
         hits.push({ code: k.code, p });
       }
     }

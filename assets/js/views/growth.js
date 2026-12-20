@@ -3,7 +3,9 @@ import { esc, baht } from '../format.js';
 import { thaiMonth, growthSeries, growthCompare } from '../growth.js';
 import { REGIONS, OTHER, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 
-const REGION_COLOR = { 'กฟน.': '#3f9cff', 'กฟฉ.': '#f0702a', 'กฟก.': '#9e87f8', 'กฟต.': '#1dbe3c', [OTHER]: '#9aa3c7' };
+// ภาค are one teal, light (north) to dark (south): the four saturated hues belong to the money kinds only,
+// so a colour never changes meaning when the split toggles. Ordinal check passes on the dark surface.
+const REGION_COLOR = { 'กฟน.': '#b5f3ea', 'กฟฉ.': '#4fd3c5', 'กฟก.': '#22a59a', 'กฟต.': '#167f7a', [OTHER]: '#9aa3c7' };
 export const REGION_COLORS = [...REGIONS.map(([p]) => p), OTHER].map((k) => [k, REGION_COLOR[k]]);
 const KHET_COLOR = '#82ece4';
 const BAR_H = 220, LINE_H = 160, PL = 46, PR = 8;

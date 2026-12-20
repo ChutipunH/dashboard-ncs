@@ -11,7 +11,14 @@ const MONEY_KEYS = ['y1', 'y2', 'y3', 'extra'];
 // 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)' -> name, then the request code on its own line, as on the paper report
 const headLabel = (s) => { const m = /^(.*?) (\(.*\))$/.exec(s); return m ? html`${m[1]}<br><small>${m[2]}</small>` : s; };
 
+const CHEV = raw('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 const cells = (e) => html`<td class="n">${num(e.count)}</td><td class="n">${num(e.powered)}</td><td class="n">${num(e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${amt(e[k])}</td>`)}<td class="t">${amt(e.total)}</td>`;
+
+// a khet with nothing in it stays listed (as on the paper report) but steps back
+const rowCls = (e, ui) => {
+  const c = [ui.khet === e.khet && 'sel', !e.count && !(Math.abs(e.total) >= 0.005) && 'z'].filter(Boolean);
+  return c.length ? ` class="${c.join(' ')}"` : '';
+};
 
 // summary: khetSummary(...); ui: { mode: 'all'|'month', month, months, khet, today, year }
 export function khetSumTpl(summary, ui = {}) {
@@ -20,9 +27,11 @@ export function khetSumTpl(summary, ui = {}) {
   const sub = month
     ? `รับชำระใน ${thaiMonth(ui.month, true)} · นับงานที่มีการชำระในเดือนนี้`
     : `สะสมตั้งแต่ต้น ถึง ${thaiDate(ui.today)}`;
+  // the table always lists every khet, even while the page is narrowed to one
+  const scope = ui.khet ? ' · แสดงทุกเขต' : '';
   const cur = month ? 'month' : 'all';
   const seg = (m, label) => html`<button type="button" data-summode="${m}" class="${cur === m ? 'on' : ''}" aria-pressed="${cur === m ? 'true' : 'false'}">${label}</button>`;
-  const head = html`<div class="ov-sum-head"><div><h2 class="ov-h">สรุปรายเขต${ui.year ? ` ปี ${Number(ui.year) + 543}` : ''}</h2><div class="lbl">${sub}</div></div>
+  const head = html`<div class="ov-sum-head"><div><h2 class="ov-h">สรุปรายเขต${ui.year ? ` ปี ${Number(ui.year) + 543}` : ''}</h2><div class="lbl">${sub}${scope}</div></div>
   <div class="g-tools"><div class="seg" role="group" aria-label="ช่วงเวลา">${seg('all', 'สะสมตั้งแต่ต้น')}${seg('month', 'เฉพาะเดือน')}</div>${month
     ? html`<select id="ov-summonth" aria-label="เลือกเดือนที่รับชำระ">${opts.map((m) => html`<option value="${m}"${m === ui.month ? raw(' selected') : ''}>${thaiMonth(m, true)}</option>`)}</select>`
     : ''}</div></div>`;
@@ -30,10 +39,11 @@ export function khetSumTpl(summary, ui = {}) {
     return html`${head}<div class="ov-jobhint">${month ? 'ไม่มีการรับชำระในเดือนนี้' : 'ยังไม่มีงาน'}</div>`;
   }
   return html`${head}
+  <div class="ov-sum-cue" aria-hidden="true">เลื่อนดูยอดเงิน${CHEV}</div>
   <div class="ov-sum-scroll"><table class="ov-sumt">
     <thead><tr><th rowspan="2" scope="col">เขต</th><th rowspan="2" scope="col">จำนวนงาน</th><th rowspan="2" scope="col">จ่ายไฟแล้ว</th><th rowspan="2" scope="col">ระหว่างดำเนินงาน</th><th colspan="5" scope="colgroup" class="grp">รับชำระเงินแล้ว (บาท)</th></tr>
     <tr>${MONEY_KEYS.map((k) => html`<th scope="col">${headLabel(ITEM_LABEL[k])}</th>`)}<th scope="col">รวม</th></tr></thead>
-    <tbody>${summary.rows.map((e) => html`<tr${ui.khet === e.khet ? raw(' class="sel"') : ''}>
+    <tbody>${summary.rows.map((e) => html`<tr${raw(rowCls(e, ui))}>
       <th scope="row">${e.khet === NO_KHET ? e.khet : html`<button type="button" class="ov-sumk" data-sumkhet="${e.khet}" aria-pressed="${ui.khet === e.khet ? 'true' : 'false'}">${e.khet}</button>`}</th>${cells(e)}</tr>`)}</tbody>
     <tfoot><tr><th scope="row">รวม</th>${cells(summary.sum)}</tr></tfoot>
   </table></div>`;

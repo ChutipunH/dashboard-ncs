@@ -53,7 +53,7 @@ test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empt
   assert.match(out, /ค่า Hotline เชื่อมสาย<br><small>\(คำร้อง Y3\)/);
   assert.match(out, /งานเพิ่ม/);
   assert.match(out, /data-summode="all"[^>]*aria-pressed="true"/);
-  assert.match(out, new RegExp(`<tr class="sel">\\s*<th[^>]*><button[^>]*data-sumkhet="${s.rows[0].khet.replace('.', '\\.')}"`));
+  assert.match(out, new RegExp(`<tr class="sel(?: z)?">\\s*<th[^>]*><button[^>]*data-sumkhet="${s.rows[0].khet.replace('.', '\\.')}"`));
   assert.match(out, /<tfoot>[\s\S]*รวม[\s\S]*<\/tfoot>/);
   assert.match(out, /สะสมตั้งแต่ต้น ถึง 19 ธ\.ค\. 69/);
   assert.ok(!/NaN|undefined/.test(out));

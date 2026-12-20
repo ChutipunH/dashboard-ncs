@@ -19,7 +19,7 @@ test('overview basics', () => {
   // unbilled money is not drawn on the revenue card (owner, 2026-12-20); only the note names it
   const rev = out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0].replace(/<p class="ov-revnote">[\s\S]*?<\/p>/, '');
   assert.doesNotMatch(rev, /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8/);
-  assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /กำหนดเสร็จงาน/);
+  assert.match(out, /aria-labelledby="ov-kh-t"/); assert.match(out, /id="ov-kh-t">จำนวนงานแยกตามเขต</); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /กำหนดเสร็จงาน/);
   assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
@@ -154,7 +154,7 @@ test('jobsTpl: empty until something is picked, khet list, links, q, escaping', 
   assert.match(q, /งาน · 2 งาน/);
   assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'b-xss' }, T)), /&lt;b&gt;สาขา&lt;\/b&gt;/);
   assert.ok(!String(jobsTpl(scopeRows(sample, {}, T), { q: 'b-xss' }, T)).includes('<script'));
-  assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'ไม่มีแน่นอน' }, T)), /ไม่พบงานที่ตรงเงื่อนไข/);
+  assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'ไม่มีแน่นอน' }, T)), /ไม่พบ “ไม่มีแน่นอน”[\s\S]*data-clear="q">ล้างคำค้น/);
   const g = String(jobsTpl(scopeRows(sample, {}, T), { group: 'done' }, T));
   assert.ok(g.includes('B005') && !g.includes('B001'));
   assert.ok(!/NaN|undefined/.test(out));
