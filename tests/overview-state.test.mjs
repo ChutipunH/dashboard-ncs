@@ -41,7 +41,8 @@ test('search and status change the job list only; khet changes the totals', () =
   const base = regions(state, {});
   const q = regions(state, { q: 'ตาก' });
   assert.equal(q.side, base.side);
-  assert.equal(q.row2, base.row2);
+  assert.equal(q.status, base.status);
+  assert.equal(q.due, base.due);
   assert.notEqual(q.jobs, base.jobs);
   const k = regions(state, { khet: K });
   assert.notEqual(k.side, base.side);
@@ -54,14 +55,14 @@ test('region numbers agree with the money and status rules on the same scope', (
   const scoped = scopeRows(rows, f);
   assert.ok(r.side.includes(`>${baht(Math.round(revenueByMoney(scoped).collected))}<`));
   const c = countByGroup(scoped);
-  for (const g of ['pending', 'collecting', 'done']) assert.ok(r.row2.includes(`>${c[g]}</b>`), g);
+  for (const g of ['pending', 'collecting', 'done']) assert.ok(r.status.includes(`>${c[g]}</b>`), g);
 });
 
 test('render paints the same regions mount starts from', () => {
   const f = { khet: K, q: 'ซ้ำ' };
   const out = String(render(state, { view: 'overview', id: null, filters: f }));
   const r = regions(state, f);
-  for (const k of ['years', 'side', 'row2', 'jobs', 'maptag']) assert.ok(out.includes(r[k]), k);
+  for (const k of ['years', 'side', 'status', 'due', 'jobs', 'maptag']) assert.ok(out.includes(r[k]), k);
 });
 
 test('year chips carry the year for in-place switching', () => {

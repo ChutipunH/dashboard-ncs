@@ -37,8 +37,8 @@ test('cancelled money is left out of totals, khet bars, due list and growth', ()
 
 test('overview shows how many jobs were cancelled and lists them only when asked', () => {
   const r = regions(state, {});
-  assert.match(r.row2, /data-group="cancelled"[^>]*>งานยกเลิก 1 งาน · ไม่นับในยอด</);
-  assert.doesNotMatch(regions(state, { khet: 'กฟฟ.ตาก' }).row2, /งานยกเลิก/);
+  assert.match(r.status, /data-group="cancelled"[^>]*>งานยกเลิก 1 งาน · ไม่นับในยอด</);
+  assert.doesNotMatch(regions(state, { khet: 'กฟฟ.ตาก' }).status, /งานยกเลิก/);
   const all = regions(state, { khet: cx.khet });
   assert.ok(!all.jobs.includes('#/job/B005'));
   const only = regions(state, { group: 'cancelled' });
@@ -51,14 +51,19 @@ test('overview shows how many jobs were cancelled and lists them only when asked
   assert.match(regions(state, {}).side, new RegExp(`· ${rows.length - 1} สาขา`));
 });
 
-test('faint revenue line uses the real cumulative ยอดรับชำระ', () => {
+test('faint revenue line is the real ยอดรับชำระ per month, with bare axes', () => {
   const svg = String(revSparkTpl(base, '2026-12-19'));
   assert.match(svg, /<svg class="ov-spark"[^>]*aria-hidden="true"/);
   const line = [...svg.matchAll(/<path d="M([^"]*)"/g)].at(-1)[1]; // the stroke path (the first is the filled area)
   const pts = line.split('L').map((p) => p.trim().split(' ').map(Number));
   const s = growthSeries(base, 'money', '2026-12-19');
-  assert.equal(pts.length, s.cum.length);
-  assert.equal(pts.at(-1)[1], 6); // the last point is the top: 40 - 34
+  assert.equal(pts.length, s.total.length);
+  const top = Math.max(...s.total);
+  const i = s.total.indexOf(top);
+  assert.equal(pts[i][1], 5); // the best month touches the top: 37 - 32
+  for (const [k, v] of s.total.entries()) assert.ok(Math.abs(pts[k][1] - (37 - (v / top) * 32)) < 0.01, `month ${k}`);
+  assert.match(svg, /<path class="ax" d="M1 2L1 39L100 39"/);
+  assert.doesNotMatch(svg, /<text/);
   assert.equal(String(revSparkTpl([], '2026-12-19')), '');
   assert.equal(String(revSparkTpl(base, null)), '');
   assert.match(regions({ ...state, rows: base }, {}).side, /class="ov-spark"/);

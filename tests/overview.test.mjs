@@ -6,7 +6,7 @@ import { buildHash } from '../assets/js/filters.js';
 import { esc } from '../assets/js/format.js';
 import { byKhet, countByGroup, revenueByMoney } from '../assets/js/rules.js';
 import { baht } from '../assets/js/format.js';
-import { render, scopeRows, sideTpl, row2Tpl, jobsTpl, mapTagTpl } from '../assets/js/views/overview.js';
+import { render, scopeRows, sideTpl, statusTpl, dueTpl, jobsTpl, mapTagTpl, sharePct } from '../assets/js/views/overview.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const state = { rows, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' };
@@ -123,17 +123,18 @@ test('sideTpl title and selected column', () => {
   assert.match(String(sideTpl(sample, sample, { year: '2026' })), /รายได้รวม ปี 2569</);
 });
 
-test('row2Tpl status buttons with aria-pressed', () => {
+test('statusTpl status buttons with aria-pressed; dueTpl title follows the khet', () => {
   const sc = scopeRows(sample, {}, T);
-  const out = String(row2Tpl(sc, { group: 'pending' }, T));
+  const out = String(statusTpl(sc, { group: 'pending' }));
   assert.match(out, /<button[^>]*data-group="pending"[^>]*aria-pressed="true"/);
   assert.match(out, /<button[^>]*data-group="done"[^>]*aria-pressed="false"/);
-  assert.match(String(row2Tpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /ใกล้ครบกำหนด \/ เลยกำหนด · กฟต\.2/);
+  assert.match(String(dueTpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /ใกล้ครบกำหนด \/ เลยกำหนด · กฟต\.2/);
 });
 
-test('jobsTpl: hint, khet list, links, q, escaping', () => {
+test('jobsTpl: empty until something is picked, khet list, links, q, escaping', () => {
   const none = String(jobsTpl(scopeRows(sample, {}, T), {}, T));
-  assert.match(none, /เลือกเขตบนแผนที่ กดการ์ดสถานะ หรือค้นหาชื่อสาขา เพื่อดูรายการงาน/);
+  assert.equal(none, '');
+  assert.equal(String(jobsTpl(scopeRows(sample, {}, T), { q: '   ' }, T)), '');
   const f = { khet: 'กฟต.2' };
   const sc = scopeRows(sample, f, T);
   const out = String(jobsTpl(sc, f, T));
@@ -168,4 +169,27 @@ test('render: search box outside re-rendered part, keeps q', () => {
   assert.match(out, /<input[^>]*type="search"[^>]*id="ov-q"[^>]*aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."[^>]*placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."/);
   assert.match(out, /id="ov-q"[^>]*value="ตาก"/);
   assert.match(out, /id="ov-jobsbody"/);
+  // the search box sits with the status cards, outside the regions that are rewritten
+  assert.match(out, /<div class="ov-statwrap">\s*<div class="ov-statbox" id="ov-status">[\s\S]*?<\/div>\s*<input[^>]*id="ov-q"/);
+  assert.match(out, /<section class="card ov-jobs" id="ov-jobs"[^>]*>/);
+  assert.doesNotMatch(out, /id="ov-jobs"[^>]*hidden/);
+  assert.match(String(render(state, route({}))), /id="ov-jobs"[^>]*hidden/);
+});
+
+test('sharePct: share of all jobs, small shares stay visible', () => {
+  assert.equal(sharePct(28, 84), '33%');
+  assert.equal(sharePct(1, 84), '1%');
+  assert.equal(sharePct(1, 200), '<1%');
+  assert.equal(sharePct(0, 84), '');
+  assert.equal(sharePct(3, 0), '');
+});
+
+test('khet columns carry their share of all jobs on the chart', () => {
+  const out = String(sideTpl(sample, sample, {}));
+  const counts = [...out.matchAll(/<span class="v ">(\d+)<small class="pc">([^<]*)<\/small>/g)];
+  assert.ok(counts.length > 0);
+  const base = counts.reduce((n, m) => n + Number(m[1]), 0);
+  for (const m of counts) assert.equal(m[2], sharePct(Number(m[1]), base));
+  assert.doesNotMatch(out, /class="v zero">0<small/);
+  assert.match(out, /สัดส่วนของงานทั้งหมด/);
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthsBetween, growthSeries, growthCompare, thaiMonth } from '../assets/js/growth.js';
 import { growthTpl } from '../assets/js/views/growth.js';
-import { row2Tpl } from '../assets/js/views/overview.js';
+import { statusTpl } from '../assets/js/views/overview.js';
 
 const row = (o = {}) => ({
   startDate: null, khet: null,
@@ -121,10 +121,10 @@ test('growthTpl escapes khet', () => {
   assert.ok(!out.includes('<img src=x>'));
 });
 
-test('row2Tpl keeps the unknown toggle while active even with zero unknown jobs', () => {
-  const none = String(row2Tpl([], {}, '2026-12-19'));
+test('statusTpl keeps the unknown toggle while active even with zero unknown jobs', () => {
+  const none = String(statusTpl([], {}));
   assert.ok(!none.includes('data-group="unknown"'));
-  const active = String(row2Tpl([], { group: 'unknown' }, '2026-12-19'));
+  const active = String(statusTpl([], { group: 'unknown' }));
   assert.match(active, /data-group="unknown"[^>]*aria-pressed="true"/);
 });
 

@@ -73,7 +73,7 @@ select.chip option{color:#111;background:#fff}
 .ov-page{display:flex;flex-direction:column;gap:14px}
 .ov-page .card{margin-bottom:0}
 .ov-side{display:contents}
-.ov-statwrap{display:flex;flex-direction:column;gap:8px}
+.ov-statwrap,.ov-statbox{display:flex;flex-direction:column;gap:8px}
 .ov-h{margin:0 0 10px;font-size:14px;font-weight:600;opacity:.9}
 
 /* map */
@@ -102,7 +102,8 @@ select.chip option{color:#111;background:#fff}
 .ov-rev{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
 .ov-rev{position:relative;overflow:hidden}
 .ov-rev>:not(.ov-spark){position:relative;z-index:1}
-.ov-spark{position:absolute;left:0;right:0;bottom:0;width:100%;height:72%;z-index:0;pointer-events:none}
+.ov-spark{position:absolute;left:calc(50% - 10px);top:10%;width:calc(50% + 10px - 168px);height:78%;z-index:0;pointer-events:none}
+@media (max-width:560px){.ov-spark{left:0;top:auto;bottom:0;width:100%;height:34%;opacity:.75}.ov-spark .ax{display:none}}
 .ov-rev .lbl{font-size:13px}
 .ov-hero{font-size:clamp(36px,9vw,56px);font-weight:700;letter-spacing:-.5px;line-height:1.05;margin:4px 0}
 .ov-sub{font-size:13px;opacity:.85}
@@ -129,11 +130,12 @@ select.chip option{color:#111;background:#fff}
 .ov-col:hover:not(:disabled),.ov-col:focus-visible,.ov-col.sel{background:rgba(255,255,255,.07)}
 .ov-col:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .ov-col.dim{opacity:.35}
-.ov-col .v{font-size:12px;font-weight:600;margin-bottom:4px}
+.ov-col .v{font-size:12px;font-weight:600;margin-bottom:4px;line-height:1.2;text-align:center}
+.ov-col .v .pc{display:block;font-size:10.5px;font-weight:400;opacity:.65}
 .ov-col .v.zero{opacity:.55;font-weight:400}
 .ov-live .ov-col .stack{animation:none!important}
 .ov-col .stack{width:min(70%,30px);display:flex;flex-direction:column-reverse;gap:2px;transform-origin:bottom;
-  height:max(6px,calc((var(--ch) - 24px) * var(--p)));
+  height:max(6px,calc((var(--ch) - 38px) * var(--p)));
   animation:rise .9s cubic-bezier(.2,.9,.25,1.12) both;animation-delay:calc(var(--i) * 55ms + 350ms)}
 .ov-col .s{display:block;width:100%;min-height:0}
 .ov-col .s:last-child{border-radius:4px 4px 0 0}
@@ -157,7 +159,8 @@ select.chip option{color:#111;background:#fff}
 .ov-stat span{font-size:12px;opacity:.85}
 .ov-unknown{display:block;color:#9aa3c7;font-size:12px;text-decoration:none;padding-left:4px}
 .ov-due{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;text-decoration:none;
-  padding:7px 0;font-size:14px;border-bottom:1px solid rgba(255,255,255,.08)}
+  padding:7px 10px;margin:0 -10px;font-size:14px;border-radius:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.ov-due:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .ov-due:last-child{border:0}
 .ov-tag{font-size:12px;padding:2px 9px;border-radius:99px;background:rgba(255,210,122,.2);color:#ffe2a8;white-space:nowrap}
 .ov-tag.over{background:rgba(255,154,184,.22);color:#ffc3d5}
@@ -195,14 +198,17 @@ select.chip option{color:#111;background:#fff}
 }
 
 /* job list box */
-.ov-row2{display:contents}
 button.ov-stat,button.ov-unknown{font:inherit;cursor:pointer}
 button.ov-stat{border:1px solid var(--line)}
 button.ov-stat[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px;background:rgba(130,236,228,.18)}
 button.ov-unknown{background:none;border:0;text-align:left}
 button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .ov-jobs{grid-column:1/-1}
-.ov-q{width:100%;font:inherit;font-size:14px;color:#fff;background:rgba(3,12,16,.5);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:12px}
+.ov-q{width:100%;font:inherit;font-size:14px;color:#fff;background:rgba(3,12,16,.55);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin:6px 0 0;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .2s ease,box-shadow .2s ease}
+.ov-q:focus{border-color:rgba(130,236,228,.6);box-shadow:0 0 0 3px rgba(130,236,228,.12)}
+.ov-jobs[hidden]{display:none}
+@media (max-width:899px){.ov-duecard{order:1}.ov-growth{order:2}}
 .ov-q:focus-visible{outline:2px solid var(--accent)}
 .ov-jobs-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .ov-jobs-head .ov-h{font-size:16px;margin:0}
@@ -365,7 +371,9 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .ov-stat>*,.ov-job>*,.ov-due>*{transition:transform .2s cubic-bezier(.16,1,.3,1)}
 .ov-col .v,.ov-col .stack{transition:transform .2s cubic-bezier(.16,1,.3,1),filter .2s ease}
 @media (hover:hover) and (pointer:fine){
-  .ov-stat:hover,.ov-job:hover,.ov-due:hover{border-color:rgba(130,236,228,.65);
+  .ov-due:hover{background:rgba(130,236,228,.09);border-bottom-color:transparent}
+  .ov-due:has(+.ov-due:hover){border-bottom-color:transparent}
+  .ov-stat:hover,.ov-job:hover{border-color:rgba(130,236,228,.65);
     box-shadow:0 0 0 1px rgba(130,236,228,.25),0 10px 28px -10px rgba(130,236,228,.45)}
   .ov-stat:hover>*,.ov-job:hover>*,.ov-due:hover>*{transform:translateY(-2px)}
   .yearbar .chip:not(.on):hover,.seg button:not(.on):hover,.btn:hover,#ov-clrk:hover{

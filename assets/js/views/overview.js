@@ -37,14 +37,22 @@ function dueTag(row, today) {
   return html`<span class="ov-tag">${days === 0 ? 'วันนี้' : html`อีก ${days} วัน`}</span>`;
 }
 
-function column(c, max, idx, total, sel) {
+// share of all jobs on the chart, as a label (a line across khets would only retrace the bar tops)
+export function sharePct(count, base) {
+  if (!(count > 0) || !(base > 0)) return '';
+  const p = (count / base) * 100;
+  return p < 1 ? '<1%' : `${Math.round(p)}%`;
+}
+
+function column(c, max, idx, total, sel, base) {
   const parts = GROUPS.filter((g) => c[g] > 0);
-  const label = `${c.khet}: ${GROUP_LABEL.pending} ${c.pending}, ${GROUP_LABEL.collecting} ${c.collecting}, ${GROUP_LABEL.done} ${c.done}${c.unknown ? `, ${GROUP_LABEL.unknown} ${c.unknown}` : ''}, รวม ${c.count}`;
+  const pc = sharePct(c.count, base);
+  const label = `${c.khet}: ${GROUP_LABEL.pending} ${c.pending}, ${GROUP_LABEL.collecting} ${c.collecting}, ${GROUP_LABEL.done} ${c.done}${c.unknown ? `, ${GROUP_LABEL.unknown} ${c.unknown}` : ''}, รวม ${c.count}${pc ? ` (${pc} ของงานทั้งหมด)` : ''}`;
   const side = idx < 2 ? 'tl' : idx >= total - 2 ? 'tr' : '';
   return html`<button type="button" class="ov-col ${side}${sel === c.khet ? ' sel' : sel ? ' dim' : ''}" data-khet="${c.khet}" aria-label="${label}"${sel === c.khet ? raw(' aria-pressed="true"') : ''}${c.count ? '' : ' disabled'}>
-    <span class="v ${c.count ? '' : 'zero'}">${c.count}</span>
+    <span class="v ${c.count ? '' : 'zero'}">${c.count}${pc ? html`<small class="pc">${pc}</small>` : ''}</span>
     ${c.count ? html`<span class="stack" style="--i:${idx};--p:${(c.count / max).toFixed(4)}">${parts.map((g) => html`<span class="s" style="flex:${c[g]};background:${COLORS[g]}"></span>`)}</span>` : ''}
-    <span class="ov-tip" aria-hidden="true"><b>${c.khet}</b>${parts.map((g) => html`<span class="r"><span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span><b>${c[g]}</b></span>`)}<span class="r"><span>รวม</span><b>${c.count}</b></span></span>
+    <span class="ov-tip" aria-hidden="true"><b>${c.khet}</b>${parts.map((g) => html`<span class="r"><span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span><b>${c[g]}</b></span>`)}<span class="r"><span>รวม</span><b>${c.count}</b></span>${pc ? html`<span class="r"><span>สัดส่วนของงานทั้งหมด</span><b>${pc}</b></span>` : ''}</span>
   </button>`;
 }
 
@@ -59,15 +67,18 @@ export function scopeRows(rows, f) {
 
 const kSuffix = (f) => (f?.khet ? ` · ${f.khet}` : '');
 
-// faint cumulative ยอดรับชำระ behind the revenue figure: real data, no axes (it is a texture, the number leads)
+// faint stock-style line of ยอดรับชำระ per month behind the revenue figure: real data, axes without labels
+// (it is a texture, the number leads); the current month is still running, so its point can be low
 export function revSparkTpl(scoped, today) {
   if (!today) return '';
   const s = growthSeries(scoped, 'money', today);
-  if (!s || s.cum.length < 2 || !(s.cum.at(-1) > 0)) return '';
-  const n = s.cum.length, top = s.cum.at(-1);
-  const pt = (v, i) => `${((i / (n - 1)) * 100).toFixed(2)} ${(40 - (v / top) * 34).toFixed(2)}`;
-  const line = s.cum.map((v, i) => `${i ? 'L' : 'M'}${pt(v, i)}`).join('');
-  return html`<svg class="ov-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ov-spark-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#82ece4" stop-opacity=".22"/><stop offset="1" stop-color="#82ece4" stop-opacity="0"/></linearGradient></defs><path d="${line}L100 40L0 40Z" fill="url(#ov-spark-g)"/><path d="${line}" fill="none" stroke="#82ece4" stroke-opacity=".35" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  const v = s?.total ?? [];
+  const top = Math.max(0, ...v);
+  if (v.length < 2 || !(top > 0)) return '';
+  const n = v.length;
+  const pt = (x, i) => `${(4 + (i / (n - 1)) * 94).toFixed(2)} ${(37 - (x / top) * 32).toFixed(2)}`;
+  const line = v.map((x, i) => `${i ? 'L' : 'M'}${pt(x, i)}`).join('');
+  return html`<svg class="ov-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ov-spark-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#82ece4" stop-opacity=".16"/><stop offset="1" stop-color="#82ece4" stop-opacity="0"/></linearGradient></defs><path class="ax" d="M1 2L1 39L100 39" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="${line}L98 39L4 39Z" fill="url(#ov-spark-g)"/><path d="${line}" fill="none" stroke="#82ece4" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 export function sideTpl(scoped, all, f = {}, today = null) {
@@ -76,6 +87,7 @@ export function sideTpl(scoped, all, f = {}, today = null) {
   const groups = khetGroups(all);
   const max = Math.max(1, ...groups.flatMap((g) => g.cols.map((c) => c.count)));
   const nCols = groups.reduce((n, g) => n + g.cols.length, 0);
+  const base = groups.reduce((n, g) => n + g.cols.reduce((m, c) => m + c.count, 0), 0);
   const revTitle = `รายได้รวม${f.year ? ` ปี ${Number(f.year) + 543}` : ''}${kSuffix(f)}`;
   let idx = 0;
   return html`<section class="card ov-rev ov-hop" style="--d:1">${revSparkTpl(scoped, today)}
@@ -89,35 +101,34 @@ export function sideTpl(scoped, all, f = {}, today = null) {
   <div class="ov-khead">
     <div class="ov-kleg">${['pending', 'collecting', 'done'].map((g) => html`<span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span>`)}</div></div>
   <div class="ov-cols">${groups.map((g) => html`<div class="ov-grp" style="--n:${g.cols.length}">
-    <div class="ov-grp-cols">${g.cols.map((c) => column(c, max, idx++, nCols, f.khet || null))}</div>
+    <div class="ov-grp-cols">${g.cols.map((c) => column(c, max, idx++, nCols, f.khet || null, base))}</div>
     <div class="ov-col-lb">${g.cols.map((c) => html`<span>${c.short}</span>`)}</div>
     <div class="ov-grp-lb">${g.prefix}</div></div>`)}</div>
 </section>`;
 }
 
-export function row2Tpl(scoped, f = {}, today) {
+export function statusTpl(scoped, f = {}) {
   const counts = countByGroup(scoped);
-  const soon = upcoming(scoped, today, 5);
   const btn = (g, cls, style, inner) => html`<button type="button" class="${cls}" ${style ? raw(`style="${style}"`) : ''} data-group="${g}" aria-pressed="${f.group === g ? 'true' : 'false'}">${inner}</button>`;
-  return html`<div class="ov-statwrap">
-  <section class="ov-status">
+  return html`<section class="ov-status">
     ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span>`))}
   </section>
   ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} สาขา`) : ''}
-  ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${counts.cancelled} งาน · ไม่นับในยอด`) : ''}
-</div>
-<section class="card ov-duecard ov-hop" style="--d:6">
-  <h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด${kSuffix(f)}</h2>
-  ${soon.length
-    ? soon.map((r) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span>${r.branchName}</span>${dueTag(r, today)}</a>`)
-    : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}
-</section>`;
+  ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${counts.cancelled} งาน · ไม่นับในยอด`) : ''}`;
 }
 
+export function dueTpl(scoped, f = {}, today) {
+  const soon = upcoming(scoped, today, 5);
+  return html`<h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด${kSuffix(f)}</h2>
+  ${soon.length
+    ? soon.map((r) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span>${r.branchName}</span>${dueTag(r, today)}</a>`)
+    : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}`;
+}
+
+export const hasJobs = (f) => !!(f?.khet || f?.group || String(f?.q ?? '').trim());
+
 export function jobsTpl(scoped, f = {}, today) {
-  if (!f.khet && !f.group && !String(f.q ?? '').trim()) {
-    return html`<div class="ov-jobhint">เลือกเขตบนแผนที่ กดการ์ดสถานะ หรือค้นหาชื่อสาขา เพื่อดูรายการงาน</div>`;
-  }
+  if (!hasJobs(f)) return html``;
   const list = applyFilters(withoutCancelled(scoped, f), { group: f.group, q: f.q })
     .sort((a, b) => ORDER[rowGroup(a)] - ORDER[rowGroup(b)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
   const c = countByGroup(list);
@@ -158,7 +169,8 @@ export function regions(state, f, prov = null) {
     years: String(yearChipsTpl(state, { filters: f }, 'overview')),
     maptag: String(mapTagTpl(scoped, f, prov)),
     side: String(sideTpl(scoped, yearRows, f, today)),
-    row2: String(row2Tpl(scoped, f, today)),
+    status: String(statusTpl(scoped, f)),
+    due: String(dueTpl(scoped, f, today)),
     jobs: String(jobsTpl(scoped, f, today)),
   };
 }
@@ -172,16 +184,17 @@ export function render(state, route) {
   <div class="ov-maptag" id="ov-maptag"${f.khet ? '' : ' hidden'}>${raw(r.maptag)}</div>
   <div class="ov-hint" id="ov-hint"${f.khet ? ' hidden' : ''}>แตะที่เขตเพื่อซูมและกรองข้อมูล</div></div></section>
 <div class="ov-side" id="ov-side">${raw(r.side)}</div>
-<div class="ov-row2" id="ov-row2">${raw(r.row2)}</div>
-<section class="card ov-jobs ov-hop" style="--d:7">
-  <input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off">
-  <div id="ov-jobsbody">${raw(r.jobs)}</div>
-</section>
+<div class="ov-statwrap">
+  <div class="ov-statbox" id="ov-status">${raw(r.status)}</div>
+  <input type="search" id="ov-q" class="ov-q ov-hop" style="--d:6" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off">
+</div>
+<section class="card ov-duecard ov-hop" style="--d:7" id="ov-due">${raw(r.due)}</section>
+<section class="card ov-jobs" id="ov-jobs" aria-live="polite"${hasJobs(f) ? '' : ' hidden'}><div id="ov-jobsbody">${raw(r.jobs)}</div></section>
 <section class="card ov-growth" id="ov-growth" aria-label="การเติบโตรายเดือน"></section>
 </div>`;
 }
 
-const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', row2: '#ov-row2', jobs: '#ov-jobsbody' };
+const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', status: '#ov-status', due: '#ov-due', jobs: '#ov-jobsbody' };
 
 let mapInst = null;
 let unbind = null;
@@ -240,6 +253,7 @@ export function mount(root, state, route) {
     shown = next;
     const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
     const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
+    const jobs = $('#ov-jobs'); if (jobs) jobs.hidden = !hasJobs(cur);
   }
 
   // cards that start below the fold rise in once when scrolled to; content stays visible without JS
