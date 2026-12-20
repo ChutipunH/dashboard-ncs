@@ -4,7 +4,7 @@ import { buildHash, applyFilters } from '../filters.js';
 import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
-import { createThaiMap, loadOutline, loadKhets } from './thmap.js';
+import { mountThaiMap } from './thmap.js';
 
 const MONEY = BUCKETS.map((b) => [b, BUCKET_LABEL[b], COLORS[BUCKET_GROUP[b]]]);
 const R = 52;
@@ -150,10 +150,8 @@ let mapInst = null;
 let unbind = null;
 let raf = 0;
 let growth = null;
-let gen = 0;
 
-export async function mount(root, state, route) {
-  const my = ++gen;
+export function mount(root, state, route) {
   const today = state.today;
   const cur = pick(route?.filters ?? {});
   const yearRows = scopeRows(state.rows, { year: cur.year }, today);
@@ -198,7 +196,7 @@ export async function mount(root, state, route) {
   const setKhet = (k) => {
     cur.khet = cur.khet === k ? undefined : k;
     if (!cur.khet) delete cur.khet;
-    sync(); update(); mapInst?.focusKhet(cur.khet || null);
+    sync(); update(); mapInst?.setKhet(cur.khet || null);
   };
   const setGroup = (g) => {
     if (cur.group === g) delete cur.group; else cur.group = g;
@@ -221,20 +219,10 @@ export async function mount(root, state, route) {
     sync(); update({ all: false });
   });
 
-  const el = $('#ov-map');
-  if (!window.L || !el) return;
-  try {
-    const [rings, khets] = await Promise.all([loadOutline(), loadKhets()]);
-    if (my !== gen || !el.isConnected) return; // view was replaced while the outline loaded
-    mapInst = createThaiMap(el, yearRows, { rings, khets, onKhetClick: setKhet });
-    if (cur.khet) mapInst.focusKhet(cur.khet);
-  } catch (e) {
-    console.error(e);
-  }
+  mapInst = mountThaiMap($('#ov-map'), { rows: yearRows, khet: cur.khet, onKhetClick: setKhet });
 }
 
 export function unmount() {
-  gen++;
   unbind?.(); unbind = null;
   growth?.destroy(); growth = null;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }

@@ -1,5 +1,5 @@
-// Thailand-clipped Leaflet map shared by the overview and map pages (spec 8.4).
-// Leaflet (window.L) is only touched inside createThaiMap, never at import time.
+// Thailand-clipped Leaflet map on the overview (spec 8.4).
+// Leaflet arrives as a parameter of mountThaiMap (default window.L) and is never touched at import time.
 import { html } from '../html.js';
 import { baht, esc } from '../format.js';
 import { buildHash } from '../filters.js';
@@ -74,8 +74,32 @@ export function shouldRefit({ focused, home, zoom, centerDistM }) {
   return !focused && !!home && zoom === home.zoom && centerDistM < 50;
 }
 
-export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = popupHtml, onKhetClick = null } = {}) {
-  const L = window.L;
+// The map's whole lifecycle: loads the geo files, draws once they arrive, and can be told
+// which khet is selected and which rows to show at any time, before or after that.
+// Returns { setKhet, setRows, destroy }. Without Leaflet or an element it is a no-op.
+export function mountThaiMap(el, { rows = [], khet = null, onKhetClick = null, L = globalThis.L, loadGeo = loadGeo_ } = {}) {
+  let cur = { rows, khet: khet || null };
+  let inst = null;
+  let dead = false;
+  if (L && el) {
+    loadGeo().then(([rings, khets]) => {
+      if (dead || el.isConnected === false) return;
+      inst = drawMap(L, el, cur.rows, { rings, khets, onKhetClick });
+      if (cur.khet) inst.focusKhet(cur.khet);
+    }).catch((e) => console.error(e));
+  }
+  return {
+    setKhet(k) { cur.khet = k || null; inst?.focusKhet(cur.khet); },
+    setRows(rs) { cur.rows = rs; inst?.setRows(rs, cur.khet); },
+    destroy() { dead = true; inst?.destroy(); inst = null; },
+  };
+}
+
+function loadGeo_() {
+  return Promise.all([loadOutline(), loadKhets()]);
+}
+
+function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null } = {}) {
   const map = L.map(el, {
     zoomControl: false, zoomAnimation: false, zoomSnap: 0.25, scrollWheelZoom: false,
     maxBounds: MAX_BOUNDS, maxBoundsViscosity: 1,
@@ -124,11 +148,9 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
     }
     if (onKhetClick) {
       map.createPane('khetHit').style.zIndex = 390;
-      const counts = new Map(byKhet(rows).map((e) => [e.khet, e.count]));
       for (const k of khets.khets) {
-        const n = counts.get(k.code) ?? 0;
         const p = L.polygon(k.rings, { pane: 'khetHit', stroke: false, fillColor: '#82ece4', fillOpacity: 0, className: 'kh-hit' }).addTo(map);
-        p.bindTooltip(khetTipHtml(k.code, n), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
+        p.bindTooltip(khetTipHtml(k.code, 0), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
         p.on('mouseover', () => { if (selected !== k.code) p.setStyle({ fillOpacity: 0.07 }); });
         p.on('mouseout', () => p.setStyle({ fillOpacity: 0 }));
         p.on('click', () => onKhetClick(k.code));
@@ -164,16 +186,34 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
     for (const { khet: k, t } of provLabels) t.getElement()?.classList.toggle('dim', !!khet && k !== khet);
   }
 
-  const markers = [];
-  for (const r of rows) {
-    if (r.lat == null || r.lng == null) continue;
-    const color = COLORS[statusGroup(r.status)] ?? COLORS.unknown;
-    const m = L.circleMarker([r.lat, r.lng], { radius: 6, color: '#0b0f1e', weight: 2, fillColor: color, fillOpacity: 1, className: 'th-pin' })
-      .bindPopup(onPopup(r), { className: 'mp-popup' })
-      .addTo(map);
-    m.getElement().style.color = color;
-    markers.push({ m, khet: r.khet ?? NO_KHET });
+  let markers = [];
+  function drawRows(rs) {
+    for (const { m } of markers) m.remove();
+    markers = [];
+    for (const r of rs) {
+      if (r.lat == null || r.lng == null) continue;
+      const color = COLORS[statusGroup(r.status)] ?? COLORS.unknown;
+      const m = L.circleMarker([r.lat, r.lng], { radius: 6, color: '#0b0f1e', weight: 2, fillColor: color, fillOpacity: 1, className: 'th-pin' })
+        .bindPopup(popupHtml(r), { className: 'mp-popup' })
+        .addTo(map);
+      m.getElement().style.color = color;
+      markers.push({ m, khet: r.khet ?? NO_KHET });
+    }
+    const counts = new Map(byKhet(rs).map((e) => [e.khet, e.count]));
+    for (const { code, p } of hits) p.setTooltipContent(khetTipHtml(code, counts.get(code) ?? 0));
   }
+  // dim the pins outside the khet; returns the positions of the ones left lit
+  function dimRows(khet) {
+    const sel = [];
+    for (const { m, khet: k } of markers) {
+      const on = !khet || k === khet;
+      m.setStyle({ fillOpacity: on ? 1 : 0.1, opacity: on ? 1 : 0.15 });
+      m.getElement().classList.toggle('th-pin', on);
+      if (on) sel.push(m.getLatLng());
+    }
+    return sel;
+  }
+  drawRows(rows);
 
   let ro = null;
   let lastW = 0;
@@ -193,15 +233,9 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
   }
 
   function focusKhet(khet) {
-    const sel = [];
     focused = false;
     highlightKhet(khet);
-    for (const { m, khet: k } of markers) {
-      const on = !khet || k === khet;
-      m.setStyle({ fillOpacity: on ? 1 : 0.1, opacity: on ? 1 : 0.15 });
-      m.getElement().classList.toggle('th-pin', on);
-      if (on) sel.push(m.getLatLng());
-    }
+    const sel = dimRows(khet);
     if (khet && sel.length) {
       focused = true;
       map.flyToBounds(sel, { padding: [50, 50], maxZoom: 9.5, duration: 0.9 });
@@ -211,10 +245,16 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
     }
   }
 
+  // new rows (e.g. another year) keep the current view; only the pins and counts change
+  function setRows(rs, khet) {
+    drawRows(rs);
+    dimRows(khet);
+  }
+
   function destroy() {
     ro?.disconnect();
     map.remove();
   }
 
-  return { map, focusKhet, highlightKhet, destroy };
+  return { focusKhet, setRows, destroy };
 }
