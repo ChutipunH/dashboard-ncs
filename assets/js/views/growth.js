@@ -83,8 +83,14 @@ function head(s, ui, sel) {
     </div></div>`;
 }
 
+function undatedNote(series, ui) {
+  const u = series?.undated;
+  if (ui.metric !== 'money' || !(u?.count > 0)) return '';
+  return html`<p class="g-note">มี ${u.count} งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ (${baht(Math.round(u.amount))}) จึงยังไม่อยู่ในกราฟ</p>`;
+}
+
 export function growthTpl(series, ui) {
-  if (!series) return html`${head(null, ui, -1)}<div class="g-empty">ยังไม่มีข้อมูล</div>`;
+  if (!series?.months.length) return html`${head(null, ui, -1)}<div class="g-empty">ยังไม่มีข้อมูล</div>${undatedNote(series, ui)}`;
   const sel = selectedIndex(series, ui.month);
   const month = series.months[sel];
   const c = growthCompare(series, sel, ui.cmp);
@@ -101,7 +107,7 @@ export function growthTpl(series, ui) {
   ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.filter(([k]) => k !== OTHER || series.byRegion[k].some((v) => v > 0)).map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
     <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
-  ${metric === 'money' && series.undated?.count > 0 ? html`<p class="g-note">มี ${series.undated.count} งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ (${baht(Math.round(series.undated.amount))}) จึงยังไม่อยู่ในกราฟ</p>` : ''}`;
+  ${undatedNote(series, ui)}`;
 }
 
 function tipHtml(series, ui, kind, i) {

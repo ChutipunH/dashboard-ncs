@@ -193,7 +193,8 @@ export function mount(root, state, route) {
   const change = (c) => {
     const prev = cur;
     cur = nextFilters(cur, c);
-    history.replaceState(null, '', buildHash('overview', cur));
+    // a year change is a new history entry (Back returns to the previous year), as when chips were plain links
+    history['year' in c ? 'pushState' : 'replaceState'](null, '', buildHash('overview', cur));
     page?.classList.add('ov-live'); // stop the entrance animation replaying on in-place updates
     const next = regions(state, cur);
     for (const [k, id] of Object.entries(REGION_ID)) {

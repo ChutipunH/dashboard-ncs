@@ -163,3 +163,14 @@ test('money growth adds up to the hero ยอดรับชำระ (plus unda
   const s = growthSeries(fx, 'money', '2026-12-19');
   assert.equal(s.cum.at(-1) + s.undated.amount, revenueByMoney(fx).collected);
 });
+
+test('money mode with only undated collected งวด still shows the note', () => {
+  const r = row({ khet: 'กฟน.1', amounts: { y1: 500, y2: 0, y3: 0, extra: 0 }, st: { y1: 'ชำระแล้ว', y2: '', y3: '' } });
+  const s = growthSeries([r], 'money', '2026-11-20');
+  assert.deepEqual(s.months, []);
+  assert.deepEqual(s.undated, { count: 1, amount: 500 });
+  const out = String(growthTpl(s, ui({ metric: 'money' })));
+  assert.match(out, /ยังไม่มีข้อมูล/);
+  assert.match(out, /มี 1 งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ \(฿500\)/);
+  assert.doesNotMatch(String(growthTpl(null, ui({ metric: 'money' }))), /g-note/);
+});

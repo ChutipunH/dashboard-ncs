@@ -37,7 +37,10 @@ export function growthSeries(rows, metric, today) {
       }
     }
   }
-  if (!pts.length) return null;
+  if (!pts.length) {
+    // nothing to plot; still report collected งวด that lack a pay date
+    return undated.count ? { months: [], byRegion: {}, total: [], cum: [], undated } : null;
+  }
   const yms = pts.map((p) => p[0]).sort();
   const months = monthsBetween(yms[0], [ymOf(today), yms.at(-1)].sort().at(-1));
   const byRegion = Object.fromEntries([...REGION_KEYS, OTHER].map((k) => [k, months.map(() => 0)]));
