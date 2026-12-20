@@ -5,7 +5,8 @@ import { normalizeRows } from '../assets/js/data.js';
 import { rowGroup, isCancelled, revenueByMoney, countByGroup, byKhet, upcoming } from '../assets/js/rules.js';
 import { growthSeries } from '../assets/js/growth.js';
 import { parseHash } from '../assets/js/filters.js';
-import { regions, mapRows, revSparkTpl } from '../assets/js/views/overview.js';
+import { regions, mapRows, paidThisMonth } from '../assets/js/views/overview.js';
+import { itemsOf } from '../assets/js/rules.js';
 
 const base = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 // B005 (fully paid, กฟฟ.สวรรคโลก) becomes a cancelled job; its money must leave every figure
@@ -51,20 +52,14 @@ test('overview shows how many jobs were cancelled and lists them only when asked
   assert.match(regions(state, {}).side, new RegExp(`· ${rows.length - 1} สาขา`));
 });
 
-test('faint revenue line is the real ยอดรับชำระ per month, with bare axes', () => {
-  const svg = String(revSparkTpl(base, '2026-12-19'));
-  assert.match(svg, /<svg class="ov-spark"[^>]*aria-hidden="true"/);
-  const line = [...svg.matchAll(/<path d="M([^"]*)"/g)].at(-1)[1]; // the stroke path (the first is the filled area)
-  const pts = line.split('L').map((p) => p.trim().split(' ').map(Number));
-  const s = growthSeries(base, 'money', '2026-12-19');
-  assert.equal(pts.length, s.total.length);
-  const top = Math.max(...s.total);
-  const i = s.total.indexOf(top);
-  assert.equal(pts[i][1], 5); // the best month touches the top: 37 - 32
-  for (const [k, v] of s.total.entries()) assert.ok(Math.abs(pts[k][1] - (37 - (v / top) * 32)) < 0.01, `month ${k}`);
-  assert.match(svg, /<path class="ax" d="M1 2L1 39L100 39"/);
-  assert.doesNotMatch(svg, /<text/);
-  assert.equal(String(revSparkTpl([], '2026-12-19')), '');
-  assert.equal(String(revSparkTpl(base, null)), '');
-  assert.match(regions({ ...state, rows: base }, {}).side, /class="ov-spark"/);
+test('revenue card: no background line; a chip shows money paid this month', () => {
+  const T = '2026-12-19';
+  const want = rows.filter((r) => !isCancelled(r)).flatMap(itemsOf).filter((i) => i.bucket === 'collected' && String(i.pay).startsWith('2026-12')).reduce((n, i) => n + i.amount, 0);
+  assert.equal(paidThisMonth(rows, T), want);
+  assert.equal(paidThisMonth(rows, null), 0);
+  const side = regions(state, {}).side;
+  assert.doesNotMatch(side, /ov-spark/);
+  if (want > 0) assert.match(side, /class="ov-delta"><svg[\s\S]*?<b>฿[\d,]+<\/b><span>รับชำระเดือนนี้ \(ธ\.ค\. 69\)<\/span>/);
+  else assert.doesNotMatch(side, /ov-delta/);
+  assert.equal(paidThisMonth(rows, '1999-01-05'), 0);
 });

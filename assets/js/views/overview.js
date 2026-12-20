@@ -1,11 +1,11 @@
 import { html, raw } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo, khetSummary, payMonths, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo, itemsOf, khetSummary, payMonths, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 import { khetSumTpl } from './khetsum.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
-import { growthSeries } from '../growth.js';
+import { thaiMonth } from '../growth.js';
 import { mountThaiMap } from './thmap.js';
 
 // the revenue card shows what is paid and what is billed; unbilled money is left out on purpose (owner, 2026-12-20)
@@ -23,12 +23,12 @@ function gauge(money) {
   const arcs = MONEY.map(([k, , c]) => {
     const len = total ? (Math.max(0, money[k]) / total) * CIRC : 0;
     const arc = len > GAP
-      ? html`<circle r="${R}" cx="64" cy="64" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${(len - GAP).toFixed(2)} ${CIRC.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`
+      ? html`<circle class="arc" r="${R}" cx="64" cy="64" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${(len - GAP).toFixed(2)} ${CIRC.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`
       : '';
     off += len;
     return arc;
   });
-  return html`<div class="ov-gauge"><svg width="128" height="128" viewBox="0 0 128 128" aria-hidden="true"><circle r="${R}" cx="64" cy="64" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>${arcs}</svg>
+  return html`<div class="ov-gauge"><svg viewBox="0 0 128 128" aria-hidden="true"><circle r="${R}" cx="64" cy="64" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>${arcs}</svg>
     <div class="ov-gc"><div><b>${pct}%</b><span>รับชำระแล้ว</span></div></div></div>`;
 }
 
@@ -68,19 +68,19 @@ export function scopeRows(rows, f) {
 
 const kSuffix = (f) => (f?.khet ? ` · ${f.khet}` : '');
 
-// faint stock-style line of ยอดรับชำระ per month behind the revenue figure: real data, axes without labels
-// (it is a texture, the number leads); the current month is still running, so its point can be low
-export function revSparkTpl(scoped, today) {
-  if (!today) return '';
-  const s = growthSeries(scoped, 'money', today);
-  const v = s?.total ?? [];
-  const top = Math.max(0, ...v);
-  if (v.length < 2 || !(top > 0)) return '';
-  const n = v.length;
-  const pt = (x, i) => `${(4 + (i / (n - 1)) * 94).toFixed(2)} ${(37 - (x / top) * 32).toFixed(2)}`;
-  const line = v.map((x, i) => `${i ? 'L' : 'M'}${pt(x, i)}`).join('');
-  return html`<svg class="ov-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ov-spark-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#82ece4" stop-opacity=".16"/><stop offset="1" stop-color="#82ece4" stop-opacity="0"/></linearGradient></defs><path class="ax" d="M1 2L1 39L100 39" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="${line}L98 39L4 39Z" fill="url(#ov-spark-g)"/><path d="${line}" fill="none" stroke="#82ece4" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+// money paid in the current month (by pay date): what moved the headline figure lately
+export function paidThisMonth(scoped, today) {
+  const ym = String(today ?? '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(ym)) return 0;
+  let n = 0;
+  for (const r of scoped) {
+    if (isCancelled(r)) continue;
+    for (const it of itemsOf(r)) if (it.bucket === 'collected' && String(it.pay ?? '').startsWith(ym)) n += it.amount;
+  }
+  return n;
 }
+
+const ARROW_UP = raw('<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 10V2.5M2.5 6 6 2.5 9.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 
 // รับชำระแล้ว split by งวด kind, under its legend row (same colours as the growth chart)
 export function paidByKind(scoped) {
@@ -97,10 +97,12 @@ export function sideTpl(scoped, all, f = {}, today = null) {
   const base = groups.reduce((n, g) => n + g.cols.reduce((m, c) => m + c.count, 0), 0);
   const revTitle = `รายได้รวม${f.year ? ` ปี ${Number(f.year) + 543}` : ''}${kSuffix(f)}`;
   let idx = 0;
-  return html`<section class="card ov-rev ov-hop" style="--d:1">${revSparkTpl(scoped, today)}
-  <div><div class="lbl">${revTitle}</div>
-    <div class="ov-hero" id="ov-hero">${full(money.collected)}</div>
-    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} สาขา</div></div>
+  const month = paidThisMonth(scoped, today);
+  return html`<section class="card ov-rev ov-hop" style="--d:1">
+  <div class="ov-rev-head"><div class="lbl">${revTitle}</div>
+    <div class="ov-hero" aria-label="${full(money.collected)}"><span class="cur" aria-hidden="true">฿</span><span id="ov-hero" aria-hidden="true">${Math.round(money.collected).toLocaleString('en-US')}</span></div>
+    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} สาขา</div>
+    ${month > 0 ? html`<div class="ov-delta">${ARROW_UP}<b>${full(month)}</b><span>รับชำระเดือนนี้ (${thaiMonth(String(today).slice(0, 7))})</span></div>` : ''}</div>
   ${gauge(money)}
   <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>${k === 'collected' ? paidByKind(scoped) : ''}`)}</div>
 </section>
@@ -132,6 +134,9 @@ export function dueTpl(scoped, f = {}, today) {
     : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}`;
 }
 
+const chev = (d) => raw(`<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+const CHEV_L = chev('M10 3.5 5.5 8l4.5 4.5'), CHEV_R = chev('M6 3.5 10.5 8 6 12.5');
+
 export const hasJobs = (f) => !!(f?.khet || f?.group || String(f?.q ?? '').trim());
 
 export function jobsTpl(scoped, f = {}, today) {
@@ -140,10 +145,13 @@ export function jobsTpl(scoped, f = {}, today) {
     .sort((a, b) => ORDER[rowGroup(a)] - ORDER[rowGroup(b)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
   const c = countByGroup(list);
   const title = f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : `งาน · ${list.length} งาน`;
+  // at most 3 rows; the rest slides sideways (4 cards per row first, so a short list stays one row)
+  const rowsN = Math.min(3, Math.max(1, Math.ceil(list.length / 4)));
   return html`<div class="ov-jobs-head"><h2 class="ov-h">${title}</h2>
-    <span class="ov-jobs-sum">${f.group === 'cancelled' ? `${GROUP_LABEL.cancelled} ${c.cancelled}` : `${GROUP_LABEL.pending} ${c.pending} · ${GROUP_LABEL.collecting} ${c.collecting} · ${GROUP_LABEL.done} ${c.done}`}</span></div>
+    <span class="ov-jobs-sum">${f.group === 'cancelled' ? `${GROUP_LABEL.cancelled} ${c.cancelled}` : `${GROUP_LABEL.pending} ${c.pending} · ${GROUP_LABEL.collecting} ${c.collecting} · ${GROUP_LABEL.done} ${c.done}`}</span>
+    ${list.length > 4 ? html`<div class="ov-jobs-nav" hidden><button type="button" class="btn" data-jobnav="-1" aria-label="เลื่อนรายการไปทางซ้าย" disabled>${CHEV_L}</button><button type="button" class="btn" data-jobnav="1" aria-label="เลื่อนรายการไปทางขวา">${CHEV_R}</button></div>` : ''}</div>
   ${list.length
-    ? html`<div class="ov-jobs-grid">${list.map((r) => {
+    ? html`<div class="ov-jobs-grid" style="--rows:${rowsN}" tabindex="0" aria-label="รายการงาน เลื่อนซ้ายขวาเพื่อดูเพิ่ม">${list.map((r) => {
       const g = rowGroup(r);
       return html`<a class="ov-job" href="${buildHash('detail', {}, r.id)}"><b>${r.branchName}</b><span class="badge st-${g}">${GROUP_LABEL[g]}</span>
         <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small>${r.total > 0 ? html`<span class="amt">${full(r.total)}</span>` : html`<span class="amt"><small>ยังไม่มียอด</small></span>`}</a>`;
@@ -229,10 +237,10 @@ export function mount(root, state, route) {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (hero && !reduced && Number.isFinite(target) && target > 0 && typeof requestAnimationFrame === 'function') {
     const t0 = performance.now();
-    hero.textContent = baht(0);
+    hero.textContent = '0';
     const step = (now) => {
       const p = Math.min(Math.max((now - t0 - 300) / 1400, 0), 1);
-      hero.textContent = baht(Math.round(target * (1 - (1 - p) ** 4)));
+      hero.textContent = Math.round(target * (1 - (1 - p) ** 4)).toLocaleString('en-US');
       raf = p < 1 ? requestAnimationFrame(step) : 0;
     };
     raf = requestAnimationFrame(step);
@@ -272,6 +280,22 @@ export function mount(root, state, route) {
     const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
     const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
     const jobs = $('#ov-jobs'); if (jobs) jobs.hidden = !hasJobs(cur);
+    syncJobs();
+  }
+
+  // the sliding job list: arrows show only when it overflows; the far edge fades while more lies beyond
+  function syncJobs() {
+    const grid = root.querySelector('.ov-jobs-grid');
+    const navEl = root.querySelector('.ov-jobs-nav');
+    if (!grid) return;
+    const over = grid.scrollWidth > grid.clientWidth + 2;
+    const atStart = grid.scrollLeft <= 2, atEnd = grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 2;
+    grid.classList.toggle('more', over && !atEnd);
+    if (navEl) {
+      navEl.hidden = !over;
+      navEl.querySelector('[data-jobnav="-1"]').disabled = atStart;
+      navEl.querySelector('[data-jobnav="1"]').disabled = atEnd;
+    }
   }
 
   // cards that start below the fold rise in once when scrolled to; content stays visible without JS
@@ -300,6 +324,12 @@ export function mount(root, state, route) {
     if (col && root.contains(col)) { if (!col.disabled) change({ khet: col.dataset.khet }); return; }
     const g = e.target.closest('[data-group]');
     if (g && root.contains(g)) { change({ group: g.dataset.group }); return; }
+    const nav = e.target.closest('[data-jobnav]');
+    if (nav && root.contains(nav)) {
+      const grid = root.querySelector('.ov-jobs-grid');
+      grid?.scrollBy({ left: Number(nav.dataset.jobnav) * grid.clientWidth * 0.9, behavior: reduced ? 'auto' : 'smooth' });
+      return;
+    }
     const sk = e.target.closest('[data-sumkhet]');
     if (sk && root.contains(sk)) { change({ khet: sk.dataset.sumkhet }); return; }
     const sm = e.target.closest('[data-summode]');
@@ -313,8 +343,13 @@ export function mount(root, state, route) {
   const onInput = (e) => change({ q: e.target.value });
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
+  const onScroll = (e) => { if (e.target?.classList?.contains('ov-jobs-grid')) syncJobs(); };
+  root.addEventListener('scroll', onScroll, true);
+  addEventListener('resize', syncJobs);
   q?.addEventListener('input', onInput);
-  unbind = () => { root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
+  unbind = () => { root.removeEventListener('scroll', onScroll, true); removeEventListener('resize', syncJobs); root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
+
+  syncJobs();
 
   mapInst = mountThaiMap($('#ov-map'), {
     rows: mapRows(state.rows, cur), khet: cur.khet,

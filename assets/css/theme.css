@@ -99,24 +99,30 @@ select.chip option{color:#111;background:#fff}
 .kh-tip-sub{color:#8fb3b0}
 
 /* revenue */
-.ov-rev{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
-.ov-rev{position:relative;overflow:hidden}
-.ov-rev>:not(.ov-spark){position:relative;z-index:1}
-.ov-spark{position:absolute;left:calc(50% - 10px);top:10%;width:calc(50% + 10px - 168px);height:78%;z-index:0;pointer-events:none}
-@media (max-width:560px){.ov-spark{left:0;top:auto;bottom:0;width:100%;height:34%;opacity:.75}.ov-spark .ax{display:none}}
+.ov-rev{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head gauge" "leg gauge";gap:16px 32px;align-items:start}
+.ov-rev-head{grid-area:head;min-width:0}
 .ov-rev .lbl{font-size:13px}
-.ov-hero{font-size:clamp(36px,9vw,56px);font-weight:700;letter-spacing:-.5px;line-height:1.05;margin:4px 0}
+.ov-hero{display:flex;align-items:flex-start;gap:.06em;font-size:clamp(44px,5.4vw,74px);font-weight:700;letter-spacing:-.03em;line-height:1;margin:8px 0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov-hero .cur{font-size:.46em;font-weight:600;color:var(--accent);margin-top:.14em;letter-spacing:0}
 .ov-sub{font-size:13px;opacity:.85}
-.ov-gauge{position:relative;width:128px;height:128px}
-.ov-gauge svg{transform:rotate(-90deg)}
+.ov-delta{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px 5px 9px;border-radius:999px;font-size:12.5px;
+  background:rgba(92,255,216,.1);border:1px solid rgba(92,255,216,.22);color:#5cffd8}
+.ov-delta b{font-weight:600;font-variant-numeric:tabular-nums}
+.ov-delta span{color:#bfe9e2}
+.ov-gauge{grid-area:gauge;align-self:center;position:relative;width:184px;height:184px}
+.ov-gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ov-gc{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.ov-gc b{font-size:26px;display:block;line-height:1}
-.ov-gc span{font-size:11px;opacity:.75}
-.ov-legend{grid-column:1/-1;display:grid;gap:6px;margin-top:6px}
-.ov-legend div{display:flex;justify-content:space-between;font-size:14px}
-.ov-legend .ov-legsub{display:grid;justify-content:start;gap:3px;margin:-1px 0 3px 18px;padding-left:10px;border-left:1px solid rgba(255,255,255,.12)}
-.ov-legend .ov-legsub div{font-size:12.5px;color:#c4d6d4;gap:10px}
-.ov-legend .ov-legsub b{font-weight:500;color:#e9fffc}
+.ov-gc b{font-size:38px;display:block;line-height:1;letter-spacing:-.02em}
+.ov-gc span{font-size:12px;opacity:.75}
+.ov-page:not(.ov-live) .ov-gauge .arc{animation:arc 1.4s cubic-bezier(.25,1,.5,1) .3s backwards}
+@keyframes arc{from{stroke-dasharray:0 400}}
+@media (prefers-reduced-motion:reduce){.ov-page .ov-gauge .arc{animation:none}}
+.ov-legend{grid-area:leg;display:grid;gap:7px;padding-top:14px;border-top:1px solid rgba(255,255,255,.09)}
+.ov-legend div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px}
+.ov-legend div>b{font-size:16px;font-variant-numeric:tabular-nums}
+.ov-legend .ov-legsub{display:grid;justify-content:normal;gap:4px;margin:0 0 4px;padding-left:18px}
+.ov-legend .ov-legsub div{font-size:12.5px;color:#c4d6d4}
+.ov-legend .ov-legsub div>b{font-size:13px;font-weight:500;color:#e9fffc}
 .ov-legend .ov-legsub i{width:8px;height:8px;border-radius:2px;margin-right:7px}
 .ov-legend i,.ov-kleg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
 .ov-kleg i{width:9px;height:9px;border-radius:2px;margin-right:5px}
@@ -187,7 +193,7 @@ select.chip option{color:#111;background:#fff}
 @media (prefers-reduced-motion:reduce){.ov-page .ov-hop,.ov-intro,.ov-col .stack{animation:none}}
 
 @media (max-width:560px){
-  .ov-rev{grid-template-columns:1fr}.ov-gauge{justify-self:center}
+  .ov-rev{grid-template-columns:1fr;grid-template-areas:"head" "gauge" "leg"}.ov-gauge{justify-self:center;width:164px;height:164px}.ov-gc b{font-size:34px}
   .ov-cols{gap:6px}
 }
 @media (max-width:560px){.ov-hint{display:none}.ov-maptag{right:auto;left:12px;top:auto;bottom:34px}}
@@ -223,16 +229,18 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .ov-sum-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1px solid rgba(255,255,255,.08)}
 .ov-sumt{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ov-sumt th,.ov-sumt td{padding:8px 12px;text-align:right;border-bottom:1px solid rgba(255,255,255,.07)}
-.ov-sumt thead th{font-size:12px;font-weight:600;color:#c4d6d4;text-align:center;vertical-align:bottom;background:rgba(3,12,16,.35)}
+.ov-sumt thead th{font-size:12px;font-weight:600;color:#c4d6d4;text-align:center;vertical-align:middle;background:rgba(3,12,16,.35)}
+.ov-sumt td.n{text-align:center}
 .ov-sumt thead small{font-size:11px;font-weight:400;opacity:.75}
 .ov-sumt thead th.grp{border-bottom-color:rgba(130,236,228,.25);color:#82ece4}
 .ov-sumt tbody th,.ov-sumt tfoot th{text-align:left;font-weight:600}
 .ov-sumt th[scope="row"]{position:sticky;left:0;z-index:1;background:rgba(9,24,28,.96)}
 .ov-sumt thead tr:first-child th:first-child{position:sticky;left:0;z-index:2;background:rgba(9,24,28,.98)}
-.ov-sumt td.t{font-weight:600}
+.ov-sumt td.t{font-weight:600;color:#a9f3ec}
 .ov-sumt tbody tr:hover td,.ov-sumt tbody tr:hover th{background-color:rgba(130,236,228,.06)}
 .ov-sumt tbody tr.sel td,.ov-sumt tbody tr.sel th{background-color:rgba(130,236,228,.12)}
-.ov-sumt tfoot th,.ov-sumt tfoot td{border-bottom:0;border-top:1px solid rgba(130,236,228,.3);font-weight:700;background:rgba(3,12,16,.35)}
+.ov-sumt tfoot th,.ov-sumt tfoot td{border-bottom:0;border-top:1px solid rgba(130,236,228,.45);font-weight:700;color:#82ece4;background:rgba(130,236,228,.1)}
+.ov-sumt tfoot th[scope="row"]{background:rgba(20,52,54,.98)}
 .ov-sumk{all:unset;cursor:pointer;border-radius:6px;padding:1px 4px;margin:-1px -4px}
 .ov-sumk:hover{color:#82ece4}
 .ov-sumk:focus-visible{outline:2px solid var(--accent)}
@@ -240,16 +248,25 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .ov-jobs-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .ov-jobs-head .ov-h{font-size:16px;margin:0}
 .ov-jobs-sum{font-size:13px;opacity:.8}
-.ov-jobs-grid{display:grid;gap:8px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.ov-jobs-grid{display:grid;gap:8px;margin-top:12px;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,3),auto);
+  grid-auto-columns:max(260px,calc((100% - 24px) / 4));overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+  scroll-padding:0 2px;padding:2px 2px 10px;scrollbar-width:thin;scrollbar-color:rgba(130,236,228,.35) transparent;transition:mask-size .2s}
+.ov-jobs-grid>*{scroll-snap-align:start}
+.ov-jobs-grid.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}
+.ov-jobs-grid:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:14px}
+.ov-jobs-nav{display:flex;gap:6px;margin-left:auto}
+.ov-jobs-nav[hidden]{display:none}
+.ov-jobs-nav .btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:999px}
+.ov-jobs-nav .btn:disabled{opacity:.35;cursor:default;box-shadow:none}
 .ov-job{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-radius:14px;border:1px solid rgba(130,236,228,.18);
   background:rgba(3,12,16,.35);color:#fff;text-decoration:none;transition:background .2s,border-color .2s}
 .ov-job:hover,.ov-job:focus-visible{background:rgba(130,236,228,.08);border-color:var(--line)}
 .ov-job b{font-size:14px;font-weight:600}
 .ov-job small{font-size:12px;opacity:.7}
 .ov-job .amt{text-align:right;font-size:14px}
-.ov-job .badge{justify-self:end}
+.ov-job .badge{justify-self:end;align-self:start}
 .ov-jobhint{font-size:13px;opacity:.75;padding:4px 2px}
-@media (max-width:560px){.ov-jobs-grid{grid-template-columns:1fr}}
+@media (max-width:560px){.ov-jobs-grid{grid-auto-columns:86%}}
 
 /* list + detail */
 .badge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:99px;white-space:nowrap;

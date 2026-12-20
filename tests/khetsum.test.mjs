@@ -61,7 +61,7 @@ test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empt
   assert.match(month, /<select[^>]*id="ov-summonth"/);
   assert.match(month, /<option value="1999-01" selected>ม\.ค\. 2542<\/option>/);
   assert.equal((month.match(/data-sumkhet=/g) || []).length, KHETS.length, 'every khet row, all zero');
-  assert.match(month, /<tfoot>[\s\S]*<td>0<\/td>/);
+  assert.match(month, /<tfoot>[\s\S]*<td class="n">0<\/td>/);
 });
 
 test('money split by งวด kind: revenue card, pin card, growth chart', async () => {

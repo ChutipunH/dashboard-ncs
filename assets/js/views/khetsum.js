@@ -11,7 +11,7 @@ const MONEY_KEYS = ['y1', 'y2', 'y3', 'extra'];
 // 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)' -> name, then the request code on its own line, as on the paper report
 const headLabel = (s) => { const m = /^(.*?) (\(.*\))$/.exec(s); return m ? html`${m[1]}<br><small>${m[2]}</small>` : s; };
 
-const cells = (e) => html`<td>${num(e.count)}</td><td>${num(e.powered)}</td><td>${num(e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${amt(e[k])}</td>`)}<td class="t">${amt(e.total)}</td>`;
+const cells = (e) => html`<td class="n">${num(e.count)}</td><td class="n">${num(e.powered)}</td><td class="n">${num(e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${amt(e[k])}</td>`)}<td class="t">${amt(e.total)}</td>`;
 
 // summary: khetSummary(...); ui: { mode: 'all'|'month', month, months, khet, today, year }
 export function khetSumTpl(summary, ui = {}) {
