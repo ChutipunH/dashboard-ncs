@@ -1,4 +1,5 @@
 // แปลงค่าดิบจาก data.json -> Row (ดู shared-interfaces)
+import { hasRef } from './rules.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (y, m, d) => {
@@ -120,4 +121,13 @@ export function isStale(generatedAtIso, nowMs, maxMinutes = 60) {
   const t = Date.parse(generatedAtIso);
   if (Number.isNaN(t)) return true;
   return nowMs - t > maxMinutes * 60000;
+}
+
+// The dataset every view reads: normalised rows that have a reference letter, plus when it was generated.
+export function datasetFrom(doc, nowMs) {
+  return {
+    rows: normalizeRows(doc?.rows).filter(hasRef),
+    generatedAt: doc?.generated_at ?? '',
+    today: todayBangkok(nowMs),
+  };
 }

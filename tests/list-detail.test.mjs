@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
-import { parseHash, buildHash, applyFilters, sortDefault } from '../assets/js/filters.js';
+import { parseHash } from '../assets/js/filters.js';
 import { esc, thaiDate } from '../assets/js/format.js';
 import { statusGroup } from '../assets/js/rules.js';
 import detailView from '../assets/js/views/detail.js';

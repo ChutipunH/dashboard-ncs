@@ -5,8 +5,8 @@ export const GROUP_LABEL = {
   done: 'ชำระครบ',
   unknown: 'ไม่ทราบสถานะ',
 };
-const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
-const NO_KHET = 'ไม่ระบุเขต';
+export const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
+export const NO_KHET = 'ไม่ระบุเขต';
 
 export function hasRef(row) {
   const r = typeof row?.ref === 'string' ? row.ref.trim() : '';
@@ -50,12 +50,6 @@ export function revenueByMoney(rows) {
   }
   r.mismatch = Math.abs(r.collected + r.awaiting + r.unbilled - r.total) > 0.5;
   if (r.mismatch) console.warn('revenueByMoney: buckets do not sum to total', r);
-  return r;
-}
-
-export function revenueByType(rows) {
-  const r = { y1: 0, y2: 0, y3: 0, extra: 0 };
-  for (const row of rows) for (const k of Object.keys(r)) r[k] += row.amounts[k];
   return r;
 }
 

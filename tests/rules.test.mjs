@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import {
-  statusGroup, GROUP_LABEL, itemBucket, extraBucket, revenueByMoney, revenueByType,
+  statusGroup, GROUP_LABEL, itemBucket, extraBucket, revenueByMoney,
   countByGroup, byKhet, dueInfo, upcoming, REGIONS, khetGroups,
 } from '../assets/js/rules.js';
 
@@ -44,14 +44,6 @@ test('revenueByMoney on fixture (hand-computed)', () => {
   // total: sum of row totals = 2,352,500 (= 749,500 + 716,750 + 886,250)
   assert.equal(r.total, 2352500);
   assert.equal(r.mismatch, false);
-});
-
-test('revenueByType on fixture (hand-computed)', () => {
-  // y1: 7,750 x7 (001,003,005,006,dup-a,dup-b,xss) + 5,000 + 4,200 + 3,550 = 67,000
-  // y2: 320+450+210+380+300+150+90+100+120+50 (thousand) = 2,170,000
-  // y3: 12,000+8,500+6,000+15,000+9,000+5,000+5,000 = 60,500
-  // extra: 25,000 + 18,000 + 12,000 = 55,000
-  assert.deepEqual(revenueByType(rows), { y1: 67000, y2: 2170000, y3: 60500, extra: 55000 });
 });
 
 test('countByGroup on fixture', () => {

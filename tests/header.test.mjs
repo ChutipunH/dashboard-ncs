@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
-import { parseHash } from '../assets/js/filters.js';
 import * as headerMod from '../assets/js/views/header.js';
 import { headerTpl } from '../assets/js/views/header.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const ctx = { status: 'ready', rows, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' };
-const hdr = (hash, c = ctx) => String(headerTpl(parseHash(hash), c));
+const hdr = (_hash, c = ctx) => String(headerTpl(c));
 
 test('header: NCS logo + title, no khet select, no year chips', () => {
   const o = hdr('#/');

@@ -7,7 +7,7 @@ import { isStale } from '../data.js';
 export const APP_TITLE = 'NCS Dashboard';
 
 // ctx: { status: 'loading'|'error'|'ready', generatedAt, now? (ms) }
-export function headerTpl(route, ctx) {
+export function headerTpl(ctx) {
   const sub = ctx.status === 'ready' && ctx.generatedAt ? `อัปเดต ${thaiDateTime(ctx.generatedAt)}` : '';
   let live = '';
   if (ctx.status === 'error') live = html`<span class="live down" role="status"><i></i>เชื่อมต่อไม่ได้</span>`;

@@ -1,7 +1,6 @@
-import { normalizeRows, todayBangkok } from './data.js';
+import { datasetFrom } from './data.js';
 import { parseHash } from './filters.js';
 import { html } from './html.js';
-import { hasRef } from './rules.js';
 import { headerTpl } from './views/header.js';
 import overview from './views/overview.js';
 import detail from './views/detail.js';
@@ -24,9 +23,7 @@ async function load() {
     const res = await fetch(`data/data.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    state.rows = normalizeRows(data.rows).filter(hasRef);
-    state.generatedAt = data.generated_at;
-    state.today = todayBangkok(Date.now());
+    Object.assign(state, datasetFrom(data, Date.now()));
     status = 'ready';
   } catch (e) {
     console.error(e);
@@ -36,7 +33,7 @@ async function load() {
 }
 
 function renderHeader() {
-  $('hd').innerHTML = headerTpl(parseHash(location.hash), { status, ...state, now: Date.now() });
+  $('hd').innerHTML = headerTpl({ status, ...state, now: Date.now() });
 }
 
 export function render() {
