@@ -1,6 +1,6 @@
 // Filter state <-> URL hash, and filtering rows by khet / group / year / search text
 // (search matches branch name, branch code or the responsible PEA office).
-import { statusGroup, NO_KHET, GROUPS } from './rules.js';
+import { rowGroup, NO_KHET, GROUPS } from './rules.js';
 
 const KEYS = ['khet', 'group', 'q', 'year'];
 
@@ -62,7 +62,7 @@ export function applyFilters(rows, f = {}) {
     if (f.khet) {
       if (f.khet === NO_KHET ? r.khet != null : r.khet !== f.khet) return false;
     }
-    if (f.group && statusGroup(r.status) !== f.group) return false;
+    if (f.group && rowGroup(r) !== f.group) return false;
     if (f.year && jobYear(r) !== Number(f.year)) return false;
     if (q) {
       const hay = [r.branchName, r.branchCode, r.responsiblePea].map((v) => String(v ?? '').toLowerCase());

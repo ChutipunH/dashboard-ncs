@@ -1,7 +1,7 @@
 import { html } from '../html.js';
 import { baht, thaiDate } from '../format.js';
 import { buildHash } from '../filters.js';
-import { GROUP_LABEL, statusGroup, itemsOf, BUCKET_LABEL, BUCKET_GROUP } from '../rules.js';
+import { GROUP_LABEL, rowGroup, itemsOf, BUCKET_LABEL, BUCKET_GROUP } from '../rules.js';
 
 const DASH = '–';
 
@@ -21,7 +21,7 @@ export function render(state, route) {
     return html`<div class="card ls-empty span-all"><b>ไม่พบงานนี้</b>
   <a class="btn ls-clear" href="${buildHash('overview', {})}">กลับหน้าแรก</a></div>`;
   }
-  const g = statusGroup(row.status);
+  const g = rowGroup(row);
   const hasCoords = row.lat != null && row.lng != null;
   const steps = [
     ['เริ่มงาน', dateOr(row.startDate)],

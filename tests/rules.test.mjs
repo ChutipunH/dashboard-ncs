@@ -17,7 +17,7 @@ test('statusGroup', () => {
     '  ชำระครบทุกรายการ (3/3) ': 'done', '': 'unknown', 'ยกเลิก': 'unknown',
   };
   for (const [s, g] of Object.entries(cases)) assert.equal(statusGroup(s), g, s);
-  assert.deepEqual(GROUP_LABEL, { pending: 'คงค้าง', collecting: 'ระหว่างชำระ', done: 'ชำระครบ', unknown: 'ไม่ทราบสถานะ' });
+  assert.deepEqual(GROUP_LABEL, { pending: 'ยังไม่ออกใบแจ้งหนี้', collecting: 'ระหว่างชำระ', done: 'ชำระครบ', unknown: 'ไม่ทราบสถานะ', cancelled: 'ยกเลิก' });
 });
 
 const stBucket = (st) => itemsOf({ st: { y1: st }, amounts: { y1: 1 } })[0].bucket;
@@ -45,7 +45,7 @@ test('itemsOf lists the four งวด in order with labels', () => {
   assert.deepEqual(its.map((i) => i.key), ['y1', 'y2', 'y3', 'extra']);
   assert.deepEqual(its.map((i) => i.label), ['Y1 งานมิเตอร์', 'Y2 ก่อสร้าง/หม้อแปลง', 'Y3 บริการอื่น ๆ', 'งานเพิ่ม']);
   assert.deepEqual(itemsOf({}).map((i) => [i.amount, i.bucket]), [[0, null], [0, null], [0, null], [0, null]]);
-  assert.deepEqual(BUCKET_LABEL, { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกบิล' });
+  assert.deepEqual(BUCKET_LABEL, { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกใบแจ้งหนี้' });
 });
 
 test('revenueByMoney on fixture (hand-computed)', () => {
@@ -65,7 +65,7 @@ test('revenueByMoney on fixture (hand-computed)', () => {
 
 test('countByGroup on fixture', () => {
   // pending: 002, 008, 009; collecting: 001,003,004,007,dup-a,dup-b,xss; done: 005,006; unknown: edge
-  assert.deepEqual(countByGroup(rows), { pending: 3, collecting: 7, done: 2, unknown: 1 });
+  assert.deepEqual(countByGroup(rows), { pending: 3, collecting: 7, done: 2, unknown: 1, cancelled: 0 });
 });
 
 test('byKhet on fixture', () => {

@@ -1,4 +1,4 @@
-import { itemsOf, regionOf, REGIONS, OTHER } from './rules.js';
+import { itemsOf, regionOf, isCancelled, REGIONS, OTHER } from './rules.js';
 
 const REGION_KEYS = REGIONS.map(([p]) => p);
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -25,6 +25,7 @@ export function growthSeries(rows, metric, today) {
   const pts = [];
   const undated = { count: 0, amount: 0 }; // ชำระแล้ว but no pay date: counted in totals, cannot be placed on a month
   for (const r of rows) {
+    if (isCancelled(r)) continue;
     const reg = regionOf(r.khet);
     if (metric === 'count') {
       const ym = ymOf(r.startDate);

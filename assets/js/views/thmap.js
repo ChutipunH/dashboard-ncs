@@ -3,7 +3,7 @@
 import { html } from '../html.js';
 import { baht, esc } from '../format.js';
 import { buildHash } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, statusGroup, byKhet } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, rowGroup, byKhet } from '../rules.js';
 
 export const TH_BOUNDS = [[5.5, 97.2], [20.6, 105.8]];
 const MAX_BOUNDS = [[3.5, 94.5], [22.5, 108.5]];
@@ -11,7 +11,7 @@ const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors · ขอบเขต: geoBoundaries (OSM, ODbL)';
 
 export function popupHtml(r) {
-  const g = statusGroup(r.status);
+  const g = rowGroup(r);
   return String(html`<a class="mp-card" href="${buildHash('detail', {}, r.id)}">
   <b class="mp-name">${r.branchName}</b>
   <span class="mp-row"><span class="badge st-${g}">${GROUP_LABEL[g]}</span><b>${baht(r.total)}</b></span>
@@ -198,7 +198,7 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
     markers = [];
     for (const r of rs) {
       if (r.lat == null || r.lng == null) continue;
-      const color = COLORS[statusGroup(r.status)] ?? COLORS.unknown;
+      const color = COLORS[rowGroup(r)] ?? COLORS.unknown;
       const m = L.circleMarker([r.lat, r.lng], { radius: 6, color: '#0b0f1e', weight: 2, fillColor: color, fillOpacity: 1, className: 'th-pin' })
         .bindPopup(popupHtml(r), { className: 'mp-popup' })
         .addTo(map);

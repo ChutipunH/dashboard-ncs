@@ -17,7 +17,7 @@ test('overview basics', () => {
   const out = String(render(state, route()));
   assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/);
   // unbilled money is not shown on the revenue card (owner, 2026-12-20)
-  assert.doesNotMatch(out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0], /ยังไม่ออกบิล|#ff9ab8/);
+  assert.doesNotMatch(out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0], /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8/);
   assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /ใกล้ครบกำหนด/);
   assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
@@ -85,7 +85,7 @@ test('overview khet columns: fixed order, region names, others last', () => {
   assert.ok(order.length > 12, 'fixture khets follow as others');
   for (const w of ['เหนือ', 'ตะวันออกเฉียงเหนือ', 'กลาง', 'ใต้']) assert.ok(!out.includes(w), w);
   for (const p of ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.']) assert.ok(out.includes(`<div class="ov-grp-lb">${p}</div>`), p);
-  assert.match(out, /class="ov-col[^"]*"[^>]*aria-label="กฟน\.1: คงค้าง 0, ระหว่างชำระ 0, ชำระครบ 0, รวม 0"/);
+  assert.match(out, /class="ov-col[^"]*"[^>]*aria-label="กฟน\.1: ยังไม่ออกใบแจ้งหนี้ 0, ระหว่างชำระ 0, ชำระครบ 0, รวม 0"/);
 });
 
 test('overview empty rows: zero ring, no NaN, XSS name escaped', () => {
@@ -138,7 +138,7 @@ test('jobsTpl: hint, khet list, links, q, escaping', () => {
   const sc = scopeRows(sample, f, T);
   const out = String(jobsTpl(sc, f, T));
   assert.ok(out.includes(`งานในเขต กฟต.2 · ${sc.length} งาน`));
-  assert.match(out, /คงค้าง \d+ · ระหว่างชำระ \d+ · ชำระครบ \d+/);
+  assert.match(out, /ยังไม่ออกใบแจ้งหนี้ \d+ · ระหว่างชำระ \d+ · ชำระครบ \d+/);
   assert.ok(out.includes('href="#/job/B001"'));
   assert.match(out, /ยังไม่มียอด/);
   const rank = { pending: 0, collecting: 1, done: 2, unknown: 3 };

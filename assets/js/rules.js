@@ -1,18 +1,30 @@
 // Business rules: status groups, revenue buckets, due dates, per-khet summary.
 export const GROUP_LABEL = {
-  pending: 'คงค้าง',
+  pending: 'ยังไม่ออกใบแจ้งหนี้',
   collecting: 'ระหว่างชำระ',
   done: 'ชำระครบ',
   unknown: 'ไม่ทราบสถานะ',
+  cancelled: 'ยกเลิก',
 };
-export const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
+export const GROUPS = ['pending', 'collecting', 'done', 'unknown', 'cancelled'];
 export const NO_KHET = 'ไม่ระบุเขต';
 // Status-group colours for SVG/Leaflet; mirror --c-* in theme.css.
-export const GROUP_COLOR = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
+export const GROUP_COLOR = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7', cancelled: '#8a8fa3' };
 
 export function hasRef(row) {
   const r = typeof row?.ref === 'string' ? row.ref.trim() : '';
   return r !== '' && !r.includes('รอหนังสือ');
+}
+
+// งานยกเลิก (GLOSSARY): สถานะการดำเนินงาน "ยกเลิก". Its money is to be refunded, so it is left out
+// of every figure; it is only counted and listed on its own.
+export function isCancelled(row) {
+  return String(row?.opStatus ?? '').trim() === 'ยกเลิก';
+}
+
+// the group a job is shown in: its payment status, or cancelled
+export function rowGroup(row) {
+  return isCancelled(row) ? 'cancelled' : statusGroup(row?.status);
 }
 
 export function statusGroup(status) {
@@ -28,7 +40,7 @@ export function statusGroup(status) {
 // so it follows its invoice and pay dates.
 const ITEMS = [['y1', 'Y1 งานมิเตอร์'], ['y2', 'Y2 ก่อสร้าง/หม้อแปลง'], ['y3', 'Y3 บริการอื่น ๆ'], ['extra', 'งานเพิ่ม']];
 export const BUCKETS = ['collected', 'awaiting', 'unbilled'];
-export const BUCKET_LABEL = { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกบิล' };
+export const BUCKET_LABEL = { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกใบแจ้งหนี้' };
 // the status group whose colour a bucket borrows
 export const BUCKET_GROUP = { collected: 'done', awaiting: 'collecting', unbilled: 'pending' };
 
@@ -63,6 +75,7 @@ export function itemsOf(row) {
 export function revenueByMoney(rows) {
   const r = { collected: 0, awaiting: 0, unbilled: 0, total: 0, mismatch: false };
   for (const row of rows) {
+    if (isCancelled(row)) continue;
     for (const it of itemsOf(row)) if (it.bucket) r[it.bucket] += it.amount;
     r.total += row.total;
   }
@@ -72,14 +85,15 @@ export function revenueByMoney(rows) {
 }
 
 export function countByGroup(rows) {
-  const c = { pending: 0, collecting: 0, done: 0, unknown: 0 };
-  for (const row of rows) c[statusGroup(row.status)]++;
+  const c = { pending: 0, collecting: 0, done: 0, unknown: 0, cancelled: 0 };
+  for (const row of rows) c[rowGroup(row)]++;
   return c;
 }
 
 export function byKhet(rows) {
   const m = new Map();
   for (const row of rows) {
+    if (isCancelled(row)) continue;
     const khet = row.khet ?? NO_KHET;
     if (!m.has(khet)) m.set(khet, { khet, pending: 0, collecting: 0, done: 0, unknown: 0, count: 0 });
     const e = m.get(khet);
@@ -136,6 +150,7 @@ export function dueInfo(row, today) {
 export function upcoming(rows, today, n = 5) {
   const items = [];
   for (const row of rows) {
+    if (isCancelled(row)) continue;
     const { kind, days } = dueInfo(row, today);
     if (kind) items.push({ row, kind, days });
   }

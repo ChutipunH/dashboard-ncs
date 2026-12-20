@@ -100,6 +100,9 @@ select.chip option{color:#111;background:#fff}
 
 /* revenue */
 .ov-rev{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
+.ov-rev{position:relative;overflow:hidden}
+.ov-rev>:not(.ov-spark){position:relative;z-index:1}
+.ov-spark{position:absolute;left:0;right:0;bottom:0;width:100%;height:72%;z-index:0;pointer-events:none}
 .ov-rev .lbl{font-size:13px}
 .ov-hero{font-size:clamp(36px,9vw,56px);font-weight:700;letter-spacing:-.5px;line-height:1.05;margin:4px 0}
 .ov-sub{font-size:13px;opacity:.85}
@@ -222,6 +225,7 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .badge.st-collecting{background:rgba(255,210,122,.22);color:var(--c-progress)}
 .badge.st-done{background:rgba(92,255,216,.2);color:var(--c-done)}
 .badge.st-unknown{color:var(--c-unknown)}
+.badge.st-cancelled{background:rgba(138,143,163,.18);color:#b9bdcc}
 
 .ls-page{display:flex;flex-direction:column}
 .ls-filters{display:flex;flex-direction:column;gap:8px}

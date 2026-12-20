@@ -1,9 +1,10 @@
 import { html, raw } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
+import { growthSeries } from '../growth.js';
 import { mountThaiMap } from './thmap.js';
 
 // the revenue card shows what is paid and what is billed; unbilled money is left out on purpose (owner, 2026-12-20)
@@ -38,7 +39,7 @@ function dueTag(row, today) {
 
 function column(c, max, idx, total, sel) {
   const parts = GROUPS.filter((g) => c[g] > 0);
-  const label = `${c.khet}: คงค้าง ${c.pending}, ระหว่างชำระ ${c.collecting}, ชำระครบ ${c.done}${c.unknown ? `, ไม่ทราบสถานะ ${c.unknown}` : ''}, รวม ${c.count}`;
+  const label = `${c.khet}: ${GROUP_LABEL.pending} ${c.pending}, ${GROUP_LABEL.collecting} ${c.collecting}, ${GROUP_LABEL.done} ${c.done}${c.unknown ? `, ${GROUP_LABEL.unknown} ${c.unknown}` : ''}, รวม ${c.count}`;
   const side = idx < 2 ? 'tl' : idx >= total - 2 ? 'tr' : '';
   return html`<button type="button" class="ov-col ${side}${sel === c.khet ? ' sel' : sel ? ' dim' : ''}" data-khet="${c.khet}" aria-label="${label}"${sel === c.khet ? raw(' aria-pressed="true"') : ''}${c.count ? '' : ' disabled'}>
     <span class="v ${c.count ? '' : 'zero'}">${c.count}</span>
@@ -47,7 +48,7 @@ function column(c, max, idx, total, sel) {
   </button>`;
 }
 
-const ORDER = { pending: 0, collecting: 1, done: 2, unknown: 3 };
+const ORDER = { pending: 0, collecting: 1, done: 2, unknown: 3, cancelled: 4 };
 // rows in scope of the page: khet + year (status and search only narrow the job list)
 export function scopeRows(rows, f) {
   const scope = {};
@@ -58,17 +59,29 @@ export function scopeRows(rows, f) {
 
 const kSuffix = (f) => (f?.khet ? ` · ${f.khet}` : '');
 
-export function sideTpl(scoped, all, f = {}) {
+// faint cumulative ยอดรับชำระ behind the revenue figure: real data, no axes (it is a texture, the number leads)
+export function revSparkTpl(scoped, today) {
+  if (!today) return '';
+  const s = growthSeries(scoped, 'money', today);
+  if (!s || s.cum.length < 2 || !(s.cum.at(-1) > 0)) return '';
+  const n = s.cum.length, top = s.cum.at(-1);
+  const pt = (v, i) => `${((i / (n - 1)) * 100).toFixed(2)} ${(40 - (v / top) * 34).toFixed(2)}`;
+  const line = s.cum.map((v, i) => `${i ? 'L' : 'M'}${pt(v, i)}`).join('');
+  return html`<svg class="ov-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ov-spark-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#82ece4" stop-opacity=".22"/><stop offset="1" stop-color="#82ece4" stop-opacity="0"/></linearGradient></defs><path d="${line}L100 40L0 40Z" fill="url(#ov-spark-g)"/><path d="${line}" fill="none" stroke="#82ece4" stroke-opacity=".35" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+export function sideTpl(scoped, all, f = {}, today = null) {
   const money = revenueByMoney(scoped); // warns once per render on mismatch
+  const active = scoped.filter((r) => !isCancelled(r)).length;
   const groups = khetGroups(all);
   const max = Math.max(1, ...groups.flatMap((g) => g.cols.map((c) => c.count)));
   const nCols = groups.reduce((n, g) => n + g.cols.length, 0);
   const revTitle = `รายได้รวม${f.year ? ` ปี ${Number(f.year) + 543}` : ''}${kSuffix(f)}`;
   let idx = 0;
-  return html`<section class="card ov-rev ov-hop" style="--d:1">
+  return html`<section class="card ov-rev ov-hop" style="--d:1">${revSparkTpl(scoped, today)}
   <div><div class="lbl">${revTitle}</div>
     <div class="ov-hero" id="ov-hero">${full(money.collected)}</div>
-    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${scoped.length} สาขา</div></div>
+    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} สาขา</div></div>
   ${gauge(money)}
   <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>`)}</div>
 </section>
@@ -91,6 +104,7 @@ export function row2Tpl(scoped, f = {}, today) {
     ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span>`))}
   </section>
   ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} สาขา`) : ''}
+  ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${counts.cancelled} งาน · ไม่นับในยอด`) : ''}
 </div>
 <section class="card ov-duecard ov-hop" style="--d:6">
   <h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด${kSuffix(f)}</h2>
@@ -104,15 +118,15 @@ export function jobsTpl(scoped, f = {}, today) {
   if (!f.khet && !f.group && !String(f.q ?? '').trim()) {
     return html`<div class="ov-jobhint">เลือกเขตบนแผนที่ กดการ์ดสถานะ หรือค้นหาชื่อสาขา เพื่อดูรายการงาน</div>`;
   }
-  const list = applyFilters(scoped, { group: f.group, q: f.q })
-    .sort((a, b) => ORDER[statusGroup(a.status)] - ORDER[statusGroup(b.status)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
+  const list = applyFilters(withoutCancelled(scoped, f), { group: f.group, q: f.q })
+    .sort((a, b) => ORDER[rowGroup(a)] - ORDER[rowGroup(b)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
   const c = countByGroup(list);
   const title = f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : `งาน · ${list.length} งาน`;
   return html`<div class="ov-jobs-head"><h2 class="ov-h">${title}</h2>
-    <span class="ov-jobs-sum">คงค้าง ${c.pending} · ระหว่างชำระ ${c.collecting} · ชำระครบ ${c.done}</span></div>
+    <span class="ov-jobs-sum">${f.group === 'cancelled' ? `${GROUP_LABEL.cancelled} ${c.cancelled}` : `${GROUP_LABEL.pending} ${c.pending} · ${GROUP_LABEL.collecting} ${c.collecting} · ${GROUP_LABEL.done} ${c.done}`}</span></div>
   ${list.length
     ? html`<div class="ov-jobs-grid">${list.map((r) => {
-      const g = statusGroup(r.status);
+      const g = rowGroup(r);
       return html`<a class="ov-job" href="${buildHash('detail', {}, r.id)}"><b>${r.branchName}</b><span class="badge st-${g}">${GROUP_LABEL[g]}</span>
         <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small>${r.total > 0 ? html`<span class="amt">${full(r.total)}</span>` : html`<span class="amt"><small>ยังไม่มียอด</small></span>`}</a>`;
     })}</div>`
@@ -126,7 +140,12 @@ export function mapTagTpl(scoped, f = {}, prov = null) {
 
 // the pins on the map are the job list: year + status + search; khet only dims the others
 export function mapRows(rows, f) {
-  return applyFilters(rows, { year: f.year, group: f.group, q: f.q });
+  return applyFilters(withoutCancelled(rows, f), { year: f.year, group: f.group, q: f.q });
+}
+
+// งานยกเลิก stay out of the job list and the map unless they are what was asked for
+function withoutCancelled(rows, f) {
+  return f?.group === 'cancelled' ? rows : rows.filter((r) => !isCancelled(r));
 }
 
 // Everything the page shows for a set of filters, as markup per region. The DOM adapter in
@@ -138,7 +157,7 @@ export function regions(state, f, prov = null) {
   return {
     years: String(yearChipsTpl(state, { filters: f }, 'overview')),
     maptag: String(mapTagTpl(scoped, f, prov)),
-    side: String(sideTpl(scoped, yearRows, f)),
+    side: String(sideTpl(scoped, yearRows, f, today)),
     row2: String(row2Tpl(scoped, f, today)),
     jobs: String(jobsTpl(scoped, f, today)),
   };
