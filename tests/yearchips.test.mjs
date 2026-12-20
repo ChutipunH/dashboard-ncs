@@ -25,7 +25,7 @@ test('yearchips: year=2026 marks 2569 on, hrefs keep khet and target the view', 
   assert.doesNotMatch(o, /class="chip on"[^>]*>2568</);
   assert.match(o, /href="#\/\?[^"]*year=2025"[^>]*>2568</);
   assert.match(o, /href="#\/\?[^"]*khet=[^"]*"[^>]*>ทั้งหมด</);
-  assert.doesNotMatch(o.match(/<a[^>]*>ทั้งหมด</)[0], /year=/);
+  assert.doesNotMatch(o.match(/<a[^>]*>ทั้งหมด</)[0], /[?&]year=/);
 });
 
 test('yearchips: no undated-count hint', () => {

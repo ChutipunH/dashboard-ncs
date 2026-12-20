@@ -1,6 +1,6 @@
 import { html, raw } from '../html.js';
 import { baht } from '../format.js';
-import { buildHash, applyFilters } from '../filters.js';
+import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
 import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, statusGroup, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
@@ -47,14 +47,12 @@ function column(c, max, idx, total, sel) {
 }
 
 const ORDER = { pending: 0, collecting: 1, done: 2, unknown: 3 };
-const KEEP = ['khet', 'year', 'group', 'q'];
-const pick = (f) => Object.fromEntries(KEEP.filter((k) => f?.[k]).map((k) => [k, f[k]]));
-
-export function scopeRows(rows, f, today) {
+// rows in scope of the page: khet + year (status and search only narrow the job list)
+export function scopeRows(rows, f) {
   const scope = {};
   if (f?.khet) scope.khet = f.khet;
   if (f?.year) scope.year = f.year;
-  return Object.keys(scope).length ? applyFilters(rows, scope, today) : rows;
+  return Object.keys(scope).length ? applyFilters(rows, scope) : rows;
 }
 
 const kSuffix = (f) => (f?.khet ? ` · ${f.khet}` : '');
@@ -105,7 +103,7 @@ export function jobsTpl(scoped, f = {}, today) {
   if (!f.khet && !f.group && !String(f.q ?? '').trim()) {
     return html`<div class="ov-jobhint">เลือกเขตบนแผนที่ กดการ์ดสถานะ หรือค้นหาชื่อสาขา เพื่อดูรายการงาน</div>`;
   }
-  const list = applyFilters(scoped, { group: f.group, q: f.q }, today)
+  const list = applyFilters(scoped, { group: f.group, q: f.q })
     .sort((a, b) => ORDER[statusGroup(a.status)] - ORDER[statusGroup(b.status)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
   const c = countByGroup(list);
   const title = f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : `งาน · ${list.length} งาน`;
@@ -125,26 +123,40 @@ export function mapTagTpl(scoped, f = {}) {
   return html`<b>${f.khet}</b> · ${scoped.length} งาน <button type="button" id="ov-clrk">✕ ทุกเขต</button>`;
 }
 
-export function render(state, route) {
-  const f = pick(route?.filters ?? {});
+// Everything the page shows for a set of filters, as markup per region. The DOM adapter in
+// mount writes a region only when its markup changed, so no caller decides what to redraw.
+export function regions(state, f) {
   const today = state.today;
-  const scoped = scopeRows(state.rows, f, today);
-  const all = scopeRows(state.rows, { year: f.year }, today);
+  const yearRows = scopeRows(state.rows, { year: f.year });
+  const scoped = scopeRows(state.rows, f);
+  return {
+    years: String(yearChipsTpl(state, { filters: f }, 'overview')),
+    maptag: String(mapTagTpl(scoped, f)),
+    side: String(sideTpl(scoped, yearRows, f)),
+    row2: String(row2Tpl(scoped, f, today)),
+    jobs: String(jobsTpl(scoped, f, today)),
+  };
+}
 
+export function render(state, route) {
+  const f = overviewFilters(route?.filters);
+  const r = regions(state, f);
   return html`<div class="ov-page">
 <section class="card ov-mapcard ov-intro"><div class="ov-mapbox"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
-  <div id="ov-years">${yearChipsTpl(state, { filters: f }, 'overview')}</div>
-  <div class="ov-maptag" id="ov-maptag"${f.khet ? '' : ' hidden'}>${mapTagTpl(scoped, f)}</div>
+  <div id="ov-years">${raw(r.years)}</div>
+  <div class="ov-maptag" id="ov-maptag"${f.khet ? '' : ' hidden'}>${raw(r.maptag)}</div>
   <div class="ov-hint" id="ov-hint"${f.khet ? ' hidden' : ''}>แตะที่เขตเพื่อซูมและกรองข้อมูล</div></div></section>
-<div class="ov-side" id="ov-side">${sideTpl(scoped, all, f)}</div>
-<div class="ov-row2" id="ov-row2">${row2Tpl(scoped, f, today)}</div>
+<div class="ov-side" id="ov-side">${raw(r.side)}</div>
+<div class="ov-row2" id="ov-row2">${raw(r.row2)}</div>
 <section class="card ov-jobs ov-hop" style="--d:7">
   <input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อหรือรหัสสาขา" placeholder="ค้นหาชื่อหรือรหัสสาขา" value="${f.q || ''}" autocomplete="off">
-  <div id="ov-jobsbody">${jobsTpl(scoped, f, today)}</div>
+  <div id="ov-jobsbody">${raw(r.jobs)}</div>
 </section>
 <section class="card ov-growth" id="ov-growth" aria-label="การเติบโตรายเดือน"></section>
 </div>`;
 }
+
+const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', row2: '#ov-row2', jobs: '#ov-jobsbody' };
 
 let mapInst = null;
 let unbind = null;
@@ -153,13 +165,14 @@ let growth = null;
 
 export function mount(root, state, route) {
   const today = state.today;
-  const cur = pick(route?.filters ?? {});
-  const yearRows = scopeRows(state.rows, { year: cur.year }, today);
+  let cur = overviewFilters(route?.filters);
+  let shown = regions(state, cur);
   const page = root.querySelector('.ov-page');
+  const $ = (id) => root.querySelector(id);
 
   // hero count-up (final value is already in the HTML); first paint only
-  const hero = root.querySelector('#ov-hero');
-  const target = Math.round(revenueByMoney(scopeRows(state.rows, cur, today)).collected);
+  const hero = $('#ov-hero');
+  const target = Math.round(revenueByMoney(scopeRows(state.rows, cur)).collected);
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (hero && !reduced && Number.isFinite(target) && target > 0 && typeof requestAnimationFrame === 'function') {
     const t0 = performance.now();
@@ -172,54 +185,52 @@ export function mount(root, state, route) {
     raf = requestAnimationFrame(step);
   }
 
-  const $ = (id) => root.querySelector(id);
-  const sync = () => history.replaceState(null, '', buildHash('overview', cur));
   growth?.destroy(); growth = null;
   const gEl = $('#ov-growth');
-  if (gEl) growth = mountGrowth(gEl, () => ({ rows: scopeRows(state.rows, cur, today), khet: cur.khet || null }), today);
-  const setHtml = (el, tpl) => { if (el) el.innerHTML = String(tpl); };
-  const update = ({ all = true } = {}) => {
+  if (gEl) growth = mountGrowth(gEl, () => ({ rows: scopeRows(state.rows, cur), khet: cur.khet || null }), today);
+
+  // the single path for every filter change
+  const change = (c) => {
+    const prev = cur;
+    cur = nextFilters(cur, c);
+    history.replaceState(null, '', buildHash('overview', cur));
     page?.classList.add('ov-live'); // stop the entrance animation replaying on in-place updates
-    const scoped = scopeRows(state.rows, cur, today);
-    if (all) {
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      setHtml($('#ov-side'), sideTpl(scoped, yearRows, cur));
-      setHtml($('#ov-row2'), row2Tpl(scoped, cur, today));
-      setHtml($('#ov-maptag'), mapTagTpl(scoped, cur));
-      const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
-      const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
-      setHtml($('#ov-years'), yearChipsTpl(state, { filters: cur }, 'overview'));
-      growth?.update();
+    const next = regions(state, cur);
+    for (const [k, id] of Object.entries(REGION_ID)) {
+      if (next[k] === shown[k]) continue;
+      if (k === 'side' && raf) { cancelAnimationFrame(raf); raf = 0; }
+      const el = $(id); if (el) el.innerHTML = next[k];
     }
-    setHtml($('#ov-jobsbody'), jobsTpl(scoped, cur, today));
-  };
-  const setKhet = (k) => {
-    cur.khet = cur.khet === k ? undefined : k;
-    if (!cur.khet) delete cur.khet;
-    sync(); update(); mapInst?.setKhet(cur.khet || null);
-  };
-  const setGroup = (g) => {
-    if (cur.group === g) delete cur.group; else cur.group = g;
-    sync(); update();
+    shown = next;
+    const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
+    const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
+    if (prev.year !== cur.year) mapInst?.setRows(scopeRows(state.rows, { year: cur.year }));
+    if (prev.khet !== cur.khet) mapInst?.setKhet(cur.khet || null);
+    if (prev.khet !== cur.khet || prev.year !== cur.year) growth?.update();
   };
 
   unbind?.();
   const onClick = (e) => {
+    const chip = e.target.closest('.yearpanel a.chip');
+    if (chip && root.contains(chip)) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return; // let "open in new tab" work
+      e.preventDefault();
+      change({ year: chip.dataset.year || '' });
+      return;
+    }
     const col = e.target.closest('.ov-col');
-    if (col && root.contains(col)) { if (!col.disabled) setKhet(col.dataset.khet); return; }
+    if (col && root.contains(col)) { if (!col.disabled) change({ khet: col.dataset.khet }); return; }
     const g = e.target.closest('[data-group]');
-    if (g && root.contains(g)) { setGroup(g.dataset.group); return; }
-    if (e.target.closest('#ov-clrk')) setKhet(cur.khet);
+    if (g && root.contains(g)) { change({ group: g.dataset.group }); return; }
+    if (e.target.closest('#ov-clrk')) change({ khet: cur.khet });
   };
+  const q = $('#ov-q');
+  const onInput = (e) => change({ q: e.target.value });
   root.addEventListener('click', onClick);
-  unbind = () => root.removeEventListener('click', onClick);
-  $('#ov-q')?.addEventListener('input', (e) => {
-    const v = e.target.value;
-    if (v.trim()) cur.q = v; else delete cur.q;
-    sync(); update({ all: false });
-  });
+  q?.addEventListener('input', onInput);
+  unbind = () => { root.removeEventListener('click', onClick); q?.removeEventListener('input', onInput); };
 
-  mapInst = mountThaiMap($('#ov-map'), { rows: yearRows, khet: cur.khet, onKhetClick: setKhet });
+  mapInst = mountThaiMap($('#ov-map'), { rows: scopeRows(state.rows, { year: cur.year }), khet: cur.khet, onKhetClick: (k) => change({ khet: k }) });
 }
 
 export function unmount() {

@@ -71,3 +71,24 @@ export function applyFilters(rows, f = {}) {
     return true;
   });
 }
+
+// The overview's filters and the one way they change.
+const OVERVIEW_KEYS = ['khet', 'year', 'group', 'q'];
+export function overviewFilters(f) {
+  return Object.fromEntries(OVERVIEW_KEYS.filter((k) => f?.[k]).map((k) => [k, f[k]]));
+}
+
+// change: { khet } | { group } | { q } | { year }. khet and group toggle off when picked again;
+// q and year are set (blank clears). Everything else is kept.
+export function nextFilters(f, change) {
+  const out = overviewFilters(f);
+  const [[k, v]] = Object.entries(change);
+  if (k === 'khet' || k === 'group') {
+    if (!v || out[k] === v) delete out[k]; else out[k] = v;
+  } else if (k === 'q') {
+    if (String(v ?? '').trim()) out.q = v; else delete out.q;
+  } else if (k === 'year') {
+    if (v) out.year = String(v); else delete out.year;
+  }
+  return out;
+}
