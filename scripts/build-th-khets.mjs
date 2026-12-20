@@ -1,6 +1,6 @@
 // ใช้: node build-th-khets.mjs <in.topojson> <out.json>
 // สร้างข้อมูลเขต กฟภ. 12 เขตจากขอบเขตจังหวัด (geoBoundaries THA ADM1, OSM, ODbL 1.0)
-// ผลลัพธ์ (พิกัด [lat,lng]): { khets:[{code, rings, center}], mea:{rings}, dividers:[line], provLines:[line], provs:[{name, khet, at}] }
+// ผลลัพธ์ (พิกัด [lat,lng]): { khets:[{code, rings, center}], mea:{rings}, dividers:[line], provLines:[line], provs:[{name, khet, at, rings}] }
 import { readFileSync, writeFileSync } from 'node:fs';
 const [, , inPath, outPath] = process.argv;
 
@@ -42,6 +42,7 @@ const t = JSON.parse(readFileSync(inPath, 'utf8'));
 const [sx, sy] = t.transform.scale, [tx, ty] = t.transform.translate;
 const TOL = 0.004;
 const r4 = v => Math.round(v * 1e4) / 1e4;
+const r3 = v => Math.round(v * 1e3) / 1e3; // ~100 m: enough to click and zoom to a province
 const arcs = t.arcs.map(a => { let x = 0, y = 0; return a.map(([dx, dy]) => { x += dx; y += dy; return [x * sx + tx, y * sy + ty]; }); });
 function dp(pts) {
   if (pts.length < 3) return pts;
@@ -126,7 +127,8 @@ const provs = geoms.map(g => {
   const n = nameOf(g);
   const outer = polys(g).map(p => ringOf(p[0])).sort((a, b) => area(b) - area(a))[0];
   const [x, y] = labelPoint(outer);
-  return { name: TH[n], khet: groupOf.get(n), at: [r4(y), r4(x)] };
+  // rings: outer edge of each land piece, for clicking and zooming to the province
+  return { name: TH[n], khet: groupOf.get(n), at: [r4(y), r4(x)], rings: polys(g).map(p => ll(ringOf(p[0])).map(([a, b]) => [r3(a), r3(b)])).filter(r => r.length >= 4) };
 });
 const noTh = geoms.map(nameOf).filter(n => !TH[n]);
 if (noTh.length) throw new Error('ไม่มีชื่อไทย: ' + noTh.join(', '));

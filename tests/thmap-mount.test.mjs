@@ -97,3 +97,55 @@ test('map: without Leaflet it does nothing and does not throw', () => {
   const h = mountThaiMap(el(), { rows: ROWS, L: undefined, loadGeo: () => { throw new Error('must not load'); } });
   h.setKhet('กฟน.1'); h.setRows([]); h.destroy();
 });
+
+const provHits = (m) => m.of('polygon').filter((p) => p.opts.className === 'pv-hit');
+
+test('map: provinces of the selected khet become clickable; click zooms in, again zooms back out', async () => {
+  const L = fakeLeaflet(); const g = deferredGeo(); const got = [];
+  const h = mountThaiMap(el(), { rows: ROWS, L, loadGeo: g.load, onKhetClick() {}, onProvince: (n) => got.push(n) });
+  g.resolve(); await tick();
+  const m = L.maps[0];
+  assert.equal(provHits(m).length, 0); // country view: only khets are clickable
+  h.setKhet('กฟน.1');
+  assert.deepEqual(provHits(m).map((p) => p.tooltip.match(/<b>(.*?)<\/b>/)[1]), ['เชียงใหม่', 'ลำพูน']);
+  const cm = provHits(m)[0];
+  cm.fire('click');
+  assert.deepEqual(m.flights.at(-1).bounds, { rings: cm.args[0] });
+  assert.equal(m.flights.at(-1).opts.maxZoom, 11);
+  cm.fire('click');
+  assert.deepEqual(m.flights.at(-1).bounds, [[18.5, 99.5], [18.6, 99.4]]); // back to the khet's pins
+  assert.deepEqual(got, ['เชียงใหม่', null]);
+  h.setKhet('กฟต.2');
+  assert.deepEqual(provHits(m).map((p) => p.tooltip.match(/<b>(.*?)<\/b>/)[1]), ['กระบี่']);
+  h.setKhet(null);
+  assert.equal(provHits(m).length, 0);
+});
+
+test('map: a khet with no visible pins flies to the khet area, not the whole country', async () => {
+  const L = fakeLeaflet(); const g = deferredGeo();
+  const h = mountThaiMap(el(), { rows: [], L, loadGeo: g.load, onKhetClick() {} });
+  g.resolve(); await tick();
+  h.setKhet('กฟต.2');
+  assert.deepEqual(L.maps[0].flights.at(-1).bounds, { rings: GEO[1].khets[1].rings });
+});
+
+test('map: pointing at a pin opens its card without moving the map (mouse devices only)', async () => {
+  const orig = globalThis.matchMedia;
+  globalThis.matchMedia = (q) => ({ matches: q.includes('hover: hover') });
+  try {
+    const L = fakeLeaflet(); const g = deferredGeo();
+    mountThaiMap(el(), { rows: ROWS, L, loadGeo: g.load });
+    g.resolve(); await tick();
+    const pinA = L.maps[0].of('circleMarker')[0];
+    pinA.fire('mouseover');
+    assert.equal(pinA.pop.open, true);
+    assert.equal(pinA.pop.openedWithAutoPan, false);
+    assert.equal(pinA.pop.options.autoPan, true); // a tap/click still pans the card into view
+  } finally { globalThis.matchMedia = orig; }
+  const L2 = fakeLeaflet(); const g2 = deferredGeo();
+  mountThaiMap(el(), { rows: ROWS, L: L2, loadGeo: g2.load });
+  g2.resolve(); await tick();
+  const pin = L2.maps[0].of('circleMarker')[0];
+  pin.fire('mouseover');
+  assert.equal(pin.pop.open, false); // touch: tap as before
+});

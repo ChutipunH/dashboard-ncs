@@ -6,7 +6,8 @@ import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
 import { mountThaiMap } from './thmap.js';
 
-const MONEY = BUCKETS.map((b) => [b, BUCKET_LABEL[b], COLORS[BUCKET_GROUP[b]]]);
+// the revenue card shows what is paid and what is billed; unbilled money is left out on purpose (owner, 2026-12-20)
+const MONEY = BUCKETS.filter((b) => b !== 'unbilled').map((b) => [b, BUCKET_LABEL[b], COLORS[BUCKET_GROUP[b]]]);
 const R = 52;
 const CIRC = 2 * Math.PI * R;
 const GAP = 2;
@@ -118,20 +119,25 @@ export function jobsTpl(scoped, f = {}, today) {
     : html`<div class="ov-jobhint">ไม่พบงานที่ตรงเงื่อนไข</div>`}`;
 }
 
-export function mapTagTpl(scoped, f = {}) {
+export function mapTagTpl(scoped, f = {}, prov = null) {
   if (!f.khet) return html``;
-  return html`<b>${f.khet}</b> · ${scoped.length} งาน <button type="button" id="ov-clrk">✕ ทุกเขต</button>`;
+  return html`<b>${f.khet}</b>${prov ? html` › <b>${prov}</b>` : ''} · ${scoped.length} งาน <button type="button" id="ov-clrk">✕ ทุกเขต</button>`;
+}
+
+// the pins on the map are the job list: year + status + search; khet only dims the others
+export function mapRows(rows, f) {
+  return applyFilters(rows, { year: f.year, group: f.group, q: f.q });
 }
 
 // Everything the page shows for a set of filters, as markup per region. The DOM adapter in
 // mount writes a region only when its markup changed, so no caller decides what to redraw.
-export function regions(state, f) {
+export function regions(state, f, prov = null) {
   const today = state.today;
   const yearRows = scopeRows(state.rows, { year: f.year });
   const scoped = scopeRows(state.rows, f);
   return {
     years: String(yearChipsTpl(state, { filters: f }, 'overview')),
-    maptag: String(mapTagTpl(scoped, f)),
+    maptag: String(mapTagTpl(scoped, f, prov)),
     side: String(sideTpl(scoped, yearRows, f)),
     row2: String(row2Tpl(scoped, f, today)),
     jobs: String(jobsTpl(scoped, f, today)),
@@ -149,7 +155,7 @@ export function render(state, route) {
 <div class="ov-side" id="ov-side">${raw(r.side)}</div>
 <div class="ov-row2" id="ov-row2">${raw(r.row2)}</div>
 <section class="card ov-jobs ov-hop" style="--d:7">
-  <input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อหรือรหัสสาขา" placeholder="ค้นหาชื่อหรือรหัสสาขา" value="${f.q || ''}" autocomplete="off">
+  <input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off">
   <div id="ov-jobsbody">${raw(r.jobs)}</div>
 </section>
 <section class="card ov-growth" id="ov-growth" aria-label="การเติบโตรายเดือน"></section>
@@ -162,11 +168,13 @@ let mapInst = null;
 let unbind = null;
 let raf = 0;
 let growth = null;
+let io = null;
 
 export function mount(root, state, route) {
   const today = state.today;
   let cur = overviewFilters(route?.filters);
-  let shown = regions(state, cur);
+  let prov = null; // province zoomed into on the map; not part of the link
+  let shown = regions(state, cur, prov);
   const page = root.querySelector('.ov-page');
   const $ = (id) => root.querySelector(id);
 
@@ -196,7 +204,15 @@ export function mount(root, state, route) {
     // a year change is a new history entry (Back returns to the previous year), as when chips were plain links
     history['year' in c ? 'pushState' : 'replaceState'](null, '', buildHash('overview', cur));
     page?.classList.add('ov-live'); // stop the entrance animation replaying on in-place updates
-    const next = regions(state, cur);
+    if (prev.khet !== cur.khet) prov = null;
+    paint();
+    if (prev.year !== cur.year || prev.group !== cur.group || prev.q !== cur.q) mapInst?.setRows(mapRows(state.rows, cur));
+    if (prev.khet !== cur.khet) mapInst?.setKhet(cur.khet || null);
+    if (prev.khet !== cur.khet || prev.year !== cur.year) growth?.update();
+  };
+  // write only the regions whose markup changed
+  function paint() {
+    const next = regions(state, cur, prov);
     for (const [k, id] of Object.entries(REGION_ID)) {
       if (next[k] === shown[k]) continue;
       if (k === 'side' && raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -205,10 +221,20 @@ export function mount(root, state, route) {
     shown = next;
     const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
     const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
-    if (prev.year !== cur.year) mapInst?.setRows(scopeRows(state.rows, { year: cur.year }));
-    if (prev.khet !== cur.khet) mapInst?.setKhet(cur.khet || null);
-    if (prev.khet !== cur.khet || prev.year !== cur.year) growth?.update();
-  };
+  }
+
+  // cards that start below the fold rise in once when scrolled to; content stays visible without JS
+  io?.disconnect(); io = null;
+  if (typeof IntersectionObserver === 'function') {
+    const late = [...root.querySelectorAll('.ov-side > .card, .ov-statwrap, .ov-duecard, .ov-jobs, .ov-growth')]
+      .filter((el) => el.getBoundingClientRect().top > innerHeight);
+    if (late.length) {
+      io = new IntersectionObserver((es) => {
+        for (const e of es) if (e.isIntersecting) { e.target.classList.add('rv-in'); io?.unobserve(e.target); }
+      }, { rootMargin: '0px 0px -8% 0px' });
+      for (const el of late) { el.classList.add('rv'); io.observe(el); }
+    }
+  }
 
   unbind?.();
   const onClick = (e) => {
@@ -231,11 +257,16 @@ export function mount(root, state, route) {
   q?.addEventListener('input', onInput);
   unbind = () => { root.removeEventListener('click', onClick); q?.removeEventListener('input', onInput); };
 
-  mapInst = mountThaiMap($('#ov-map'), { rows: scopeRows(state.rows, { year: cur.year }), khet: cur.khet, onKhetClick: (k) => change({ khet: k }) });
+  mapInst = mountThaiMap($('#ov-map'), {
+    rows: mapRows(state.rows, cur), khet: cur.khet,
+    onKhetClick: (k) => change({ khet: k }),
+    onProvince: (name) => { prov = name; paint(); },
+  });
 }
 
 export function unmount() {
   unbind?.(); unbind = null;
+  io?.disconnect(); io = null;
   growth?.destroy(); growth = null;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
   if (mapInst) { mapInst.destroy(); mapInst = null; }

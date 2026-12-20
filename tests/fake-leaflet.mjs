@@ -17,7 +17,10 @@ function layer(kind, args) {
     fire(ev) { for (const fn of l.handlers[ev] ?? []) fn(); },
     bindTooltip(c) { l.tooltip = c; return l; },
     setTooltipContent(c) { l.tooltip = c; return l; },
-    bindPopup(c) { l.popup = c; return l; },
+    bindPopup(c, o = {}) { l.popup = c; l.pop = { options: { autoPan: true, ...o }, open: false, isOpen: () => l.pop.open }; return l; },
+    getPopup() { return l.pop; },
+    openPopup() { l.pop.open = true; l.pop.openedWithAutoPan = l.pop.options.autoPan; return l; },
+    getBounds() { return { rings: l.args[0] }; },
     setLatLng(ll) { l.latlng = ll; return l; },
     getLatLng() { return l.args[0]; },
     setContent(c) { l.content = c; return l; },
@@ -67,6 +70,10 @@ export const GEO = [
     ],
     provLines: [[[18, 99], [19, 100]]],
     dividers: [[[12, 99], [12, 100]]],
-    provs: [{ name: 'เชียงใหม่', khet: 'กฟน.1', at: [18.7, 98.9] }],
+    provs: [
+      { name: 'เชียงใหม่', khet: 'กฟน.1', at: [18.7, 98.9], rings: [[[18.4, 98.8], [18.9, 98.8], [18.9, 99.2]]] },
+      { name: 'ลำพูน', khet: 'กฟน.1', at: [18.5, 99.1], rings: [[[18.4, 99.2], [18.6, 99.2], [18.6, 99.4]]] },
+      { name: 'กระบี่', khet: 'กฟต.2', at: [8.1, 98.9], rings: [[[8, 98.8], [8.2, 98.8], [8.2, 99]]] },
+    ],
   },
 ];

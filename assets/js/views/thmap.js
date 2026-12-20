@@ -52,6 +52,10 @@ export function khetTipHtml(code, n) {
   return String(html`<b>${code}</b> · งาน ${n}<br><span class="kh-tip-sub">กดเพื่อดูเฉพาะเขตนี้</span>`);
 }
 
+export function provTipHtml(name) {
+  return String(html`<b>${name}</b><br><span class="kh-tip-sub">กดเพื่อซูมจังหวัดนี้ · กดซ้ำเพื่อดูทั้งเขต</span>`);
+}
+
 export function khetFill(code, focused) {
   return focused === code ? 0.16 : 0.035;
 }
@@ -77,15 +81,14 @@ export function shouldRefit({ focused, home, zoom, centerDistM }) {
 // The map's whole lifecycle: loads the geo files, draws once they arrive, and can be told
 // which khet is selected and which rows to show at any time, before or after that.
 // Returns { setKhet, setRows, destroy }. Without Leaflet or an element it is a no-op.
-export function mountThaiMap(el, { rows = [], khet = null, onKhetClick = null, L = globalThis.L, loadGeo = loadGeo_ } = {}) {
+export function mountThaiMap(el, { rows = [], khet = null, onKhetClick = null, onProvince = null, L = globalThis.L, loadGeo = loadGeo_ } = {}) {
   let cur = { rows, khet: khet || null };
   let inst = null;
   let dead = false;
   if (L && el) {
     loadGeo().then(([rings, khets]) => {
       if (dead || el.isConnected === false) return;
-      inst = drawMap(L, el, cur.rows, { rings, khets, onKhetClick });
-      if (cur.khet) inst.focusKhet(cur.khet);
+      inst = drawMap(L, el, cur.rows, { rings, khets, onKhetClick, onProvince, khet: cur.khet });
     }).catch((e) => console.error(e));
   }
   return {
@@ -99,7 +102,7 @@ function loadGeo_() {
   return Promise.all([loadOutline(), loadKhets()]);
 }
 
-function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null } = {}) {
+function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, onProvince = null, khet = null } = {}) {
   const map = L.map(el, {
     zoomControl: false, zoomAnimation: false, zoomSnap: 0.25, scrollWheelZoom: false,
     maxBounds: MAX_BOUNDS, maxBoundsViscosity: 1,
@@ -148,6 +151,7 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null }
     }
     if (onKhetClick) {
       map.createPane('khetHit').style.zIndex = 390;
+      map.createPane('provHit').style.zIndex = 395;
       for (const k of khets.khets) {
         const p = L.polygon(k.rings, { pane: 'khetHit', stroke: false, fillColor: '#82ece4', fillOpacity: 0, className: 'kh-hit' }).addTo(map);
         p.bindTooltip(khetTipHtml(k.code, 0), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
@@ -186,6 +190,7 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null }
     for (const { khet: k, t } of provLabels) t.getElement()?.classList.toggle('dim', !!khet && k !== khet);
   }
 
+  const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   let markers = [];
   function drawRows(rs) {
     for (const { m } of markers) m.remove();
@@ -196,6 +201,16 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null }
       const m = L.circleMarker([r.lat, r.lng], { radius: 6, color: '#0b0f1e', weight: 2, fillColor: color, fillOpacity: 1, className: 'th-pin' })
         .bindPopup(popupHtml(r), { className: 'mp-popup' })
         .addTo(map);
+      if (canHover) {
+        // pointing at a pin shows its card; it stays open so the pointer can move onto it and click through
+        m.on('mouseover', () => {
+          const pop = m.getPopup();
+          if (pop.isOpen?.()) return;
+          pop.options.autoPan = false; // no map jump under a passing pointer
+          m.openPopup();
+          pop.options.autoPan = true;
+        });
+      }
       m.getElement().style.color = color;
       markers.push({ m, khet: r.khet ?? NO_KHET });
     }
@@ -218,9 +233,15 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null }
   let ro = null;
   let lastW = 0;
   let lastH = 0;
+  // A khet given at start (a shared link) is applied once the container size has settled: the page
+  // resizes the map a few times while it lays out, and each resize cancels a flight already under way.
+  let pending = khet || null;
+  let settle = 0;
+  const applyPending = () => { if (pending) { const k = pending; pending = null; focusKhet(k); } };
+  const schedulePending = () => { if (!pending) return; clearTimeout(settle); settle = setTimeout(applyPending, 200); };
   if (typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => {
-      if (el.clientWidth === lastW && el.clientHeight === lastH) return;
+      if (el.clientWidth === lastW && el.clientHeight === lastH) { schedulePending(); return; }
       lastW = el.clientWidth; lastH = el.clientHeight;
       const refit = shouldRefit({
         focused, home, zoom: map.getZoom(), centerDistM: home ? map.getCenter().distanceTo(home.center) : Infinity,
@@ -228,17 +249,60 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null }
       map.invalidateSize();
       if (refit) fit();
       clip();
+      schedulePending();
     });
     ro.observe(el);
   }
 
+  // provinces of the selected khet become clickable: click zooms in, clicking it again zooms back out
+  let provHits = [];
+  let provSel = null;
+  let curKhet = null;
+  function setProvinces(khet) {
+    for (const { p } of provHits) p.remove();
+    provHits = [];
+    provSel = null;
+    if (!khet || !onKhetClick) return;
+    for (const pv of khets?.provs ?? []) {
+      if (pv.khet !== khet || !pv.rings?.length) continue;
+      const p = L.polygon(pv.rings, { pane: 'provHit', stroke: false, fillColor: '#82ece4', fillOpacity: 0, className: 'pv-hit' }).addTo(map);
+      p.bindTooltip(provTipHtml(pv.name), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
+      p.on('mouseover', () => { if (provSel !== pv.name) p.setStyle({ fillOpacity: 0.06 }); });
+      p.on('mouseout', () => p.setStyle({ fillOpacity: provSel === pv.name ? 0.1 : 0 }));
+      p.on('click', () => pickProvince(pv.name));
+      provHits.push({ name: pv.name, p });
+    }
+  }
+  function pickProvince(name) {
+    const hit = provHits.find((h) => h.name === name);
+    if (!hit) return;
+    provSel = provSel === name ? null : name;
+    for (const h of provHits) h.p.setStyle({ fillOpacity: h.name === provSel ? 0.1 : 0 });
+    if (provSel) {
+      focused = true;
+      map.flyToBounds(hit.p.getBounds(), { padding: [30, 30], maxZoom: 11, duration: 0.8 });
+    } else {
+      flyToKhet(curKhet);
+    }
+    onProvince?.(provSel);
+  }
+  function flyToKhet(khet) {
+    const sel = markers.filter((x) => x.khet === khet && x.m.getElement().classList.contains('th-pin')).map((x) => x.m.getLatLng());
+    const layer = khetLayers.find((k) => k.code === khet);
+    focused = true;
+    if (sel.length) map.flyToBounds(sel, { padding: [50, 50], maxZoom: 9.5, duration: 0.9 });
+    else if (layer) map.flyToBounds(layer.poly.getBounds(), { padding: [30, 30], duration: 0.9 });
+    else focused = false;
+  }
+
   function focusKhet(khet) {
     focused = false;
+    curKhet = khet || null;
     highlightKhet(khet);
+    setProvinces(curKhet);
     const sel = dimRows(khet);
-    if (khet && sel.length) {
-      focused = true;
-      map.flyToBounds(sel, { padding: [50, 50], maxZoom: 9.5, duration: 0.9 });
+    if (khet && (sel.length || khetLayers.some((k) => k.code === khet))) {
+      flyToKhet(khet);
     } else {
       map.once('moveend', snap);
       map.flyToBounds(TH_BOUNDS, { padding: [4, 4], duration: 0.9 });
@@ -252,9 +316,15 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null }
   }
 
   function destroy() {
+    clearTimeout(settle);
     ro?.disconnect();
     map.remove();
   }
 
-  return { focusKhet, setRows, destroy };
+  if (!ro) applyPending();
+
+  return {
+    focusKhet(k) { pending = null; focusKhet(k); },
+    setRows, destroy,
+  };
 }

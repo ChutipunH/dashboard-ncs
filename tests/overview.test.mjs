@@ -15,7 +15,9 @@ const khet0 = byKhet(rows)[0].khet;
 
 test('overview basics', () => {
   const out = String(render(state, route()));
-  assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/); assert.match(out, /ยังไม่ออกบิล/);
+  assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/);
+  // unbilled money is not shown on the revenue card (owner, 2026-12-20)
+  assert.doesNotMatch(out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0], /ยังไม่ออกบิล|#ff9ab8/);
   assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /ใกล้ครบกำหนด/);
   assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
@@ -45,9 +47,8 @@ test('overview upcoming tags and escaping', () => {
 test('overview money figures and unknown line', () => {
   const out = String(render(state, route()));
   assert.ok(!out.includes('฿฿'));
-  for (const f of ['฿749,500', '฿716,750', '฿886,250', '฿2,352,500']) { // by-type figures were cut with the type pane
-    assert.ok(out.includes(f), f);
-  }
+  for (const f of ['฿749,500', '฿716,750', '฿2,352,500']) assert.ok(out.includes(f), f); // total still includes unbilled
+  assert.ok(!out.includes('฿886,250'), 'unbilled amount is not shown');
   assert.match(out, /ไม่ทราบสถานะ 1 สาขา/);
 });
 
@@ -144,8 +145,9 @@ test('jobsTpl: hint, khet list, links, q, escaping', () => {
   const seq = [...out.matchAll(/badge st-(\w+)/g)].map((m) => rank[m[1]]);
   assert.ok(seq.length > 1 && seq.every((v, i) => i === 0 || seq[i - 1] <= v), 'pending first');
   const q = String(jobsTpl(scopeRows(sample, {}, T), { q: 'ตาก' }, T));
-  assert.ok(q.includes('B003') && !q.includes('B001'));
-  assert.match(q, /งาน · 1 งาน/);
+  // ตาก matches the branch name of B003 and the responsible office กฟจ.ตาก of B003 and B008
+  assert.ok(q.includes('B003') && q.includes('B008') && !q.includes('B001'));
+  assert.match(q, /งาน · 2 งาน/);
   assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'b-xss' }, T)), /&lt;b&gt;สาขา&lt;\/b&gt;/);
   assert.ok(!String(jobsTpl(scopeRows(sample, {}, T), { q: 'b-xss' }, T)).includes('<script'));
   assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: 'ไม่มีแน่นอน' }, T)), /ไม่พบงานที่ตรงเงื่อนไข/);
@@ -163,7 +165,7 @@ test('mapTagTpl', () => {
 
 test('render: search box outside re-rendered part, keeps q', () => {
   const out = String(render(state, route({ q: 'ตาก' })));
-  assert.match(out, /<input[^>]*type="search"[^>]*id="ov-q"[^>]*aria-label="ค้นหาชื่อหรือรหัสสาขา"[^>]*placeholder="ค้นหาชื่อหรือรหัสสาขา"/);
+  assert.match(out, /<input[^>]*type="search"[^>]*id="ov-q"[^>]*aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."[^>]*placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."/);
   assert.match(out, /id="ov-q"[^>]*value="ตาก"/);
   assert.match(out, /id="ov-jobsbody"/);
 });

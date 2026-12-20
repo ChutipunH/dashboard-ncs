@@ -5,7 +5,7 @@ import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, buildHash, nextFilters, overviewFilters } from '../assets/js/filters.js';
 import { revenueByMoney, countByGroup } from '../assets/js/rules.js';
 import { baht } from '../assets/js/format.js';
-import { regions, render, scopeRows } from '../assets/js/views/overview.js';
+import { regions, render, scopeRows, mapRows } from '../assets/js/views/overview.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const state = { rows, generatedAt: '2026-12-19T01:00:00Z', today: '2026-12-19' };
@@ -68,4 +68,18 @@ test('year chips carry the year for in-place switching', () => {
   const y = regions(state, {}).years;
   assert.match(y, /data-year=""[^>]*>ทั้งหมด</);
   assert.match(y, /data-year="2026"[^>]*>2569</);
+});
+
+test('map pins are the job list: year + status + search, khet left to the map to dim', () => {
+  const f = { khet: K, group: 'done', q: 'ซ้ำ', year: '2025' };
+  const pins = mapRows(rows, f);
+  assert.ok(pins.every((r) => r.status.startsWith('ชำระครบ')));
+  assert.ok(pins.every((r) => `${r.branchName} ${r.branchCode} ${r.responsiblePea}`.includes('ซ้ำ')));
+  assert.deepEqual(mapRows(rows, {}).length, rows.length);
+  assert.ok(mapRows(rows, { group: 'pending' }).length < rows.length);
+});
+
+test('map tag names the province zoomed into', () => {
+  assert.match(regions(state, { khet: K }, 'สุโขทัย').maptag, new RegExp(`<b>${K.replace('.', '\\.')}</b> › <b>สุโขทัย</b>`));
+  assert.doesNotMatch(regions(state, { khet: K }).maptag, /›/);
 });

@@ -84,3 +84,9 @@ test('applyFilters year', () => {
   const both = applyFilters(rows, { year: '2026', khet: k }, TODAY);
   assert.deepEqual(ids(both), ids(out.filter((r) => r.khet === k)));
 });
+
+test('search also matches the responsible PEA office (ชื่อ กฟฟ.)', () => {
+  assert.deepEqual(ids(applyFilters(rows, { q: 'กฟอ.ศรีสัชนาลัย' })), ids(rows.filter((r) => r.responsiblePea === 'กฟอ.ศรีสัชนาลัย')));
+  assert.ok(applyFilters(rows, { q: 'ศรีสัชนาลัย' }).length >= 1);
+  assert.deepEqual(applyFilters(rows, { q: 'ไม่มีจริง' }), []);
+});

@@ -26,3 +26,15 @@ test('th-khets: all 77 provinces have a Thai name, a khet and a label point insi
     assert.ok(p.at[0] > 5 && p.at[0] < 21 && p.at[1] > 97 && p.at[1] < 106, p.name);
   }
 });
+
+test('every province carries an outline inside Thailand, for click-to-zoom', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { TH_BOUNDS } = await import('../assets/js/views/thmap.js');
+  const d = JSON.parse(readFileSync(new URL('../assets/geo/th-khets.json', import.meta.url), 'utf8'));
+  for (const p of d.provs) {
+    assert.ok(p.rings.length > 0, p.name);
+    for (const [la, ln] of p.rings.flat()) {
+      assert.ok(la >= TH_BOUNDS[0][0] - 0.5 && la <= TH_BOUNDS[1][0] + 0.5 && ln >= TH_BOUNDS[0][1] - 0.5 && ln <= TH_BOUNDS[1][1] + 0.5, p.name);
+    }
+  }
+});

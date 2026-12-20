@@ -160,7 +160,7 @@ select.chip option{color:#111;background:#fff}
 .ov-tag.over{background:rgba(255,154,184,.22);color:#ffc3d5}
 
 /* motion */
-.ov-page:not(.ov-live) .ov-hop{animation:hop .95s cubic-bezier(.3,.7,.2,1) both;animation-delay:calc(var(--d,0) * 90ms + 150ms)}
+.ov-page:not(.ov-live) .ov-hop{animation:hop .95s cubic-bezier(.3,.7,.2,1) backwards;animation-delay:calc(var(--d,0) * 90ms + 150ms)}
 @keyframes hop{
   0%{opacity:0;transform:translateY(28px) scale(.96)}
   35%{opacity:1;transform:translateY(-10px) scaleX(.98) scaleY(1.04)}
@@ -353,3 +353,33 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .g-tip div{display:flex;justify-content:space-between;gap:12px}
 .g-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
 @media (max-width:560px){.g-kpi{grid-template-columns:1fr}}
+
+/* micro-interactions (2026-12-20): hover glow + lift of the content, press shrink, reveal on scroll.
+   The hovered element itself stays still (its children move) so it never slides out from under the pointer. */
+.ov-stat,.ov-job,.ov-due,.ov-unknown,.yearbar .chip,.seg button,.btn,#ov-clrk,.ov-col{
+  transition:transform .12s cubic-bezier(.16,1,.3,1),box-shadow .2s ease,border-color .2s ease,background-color .2s ease}
+.ov-stat>*,.ov-job>*,.ov-due>*{transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.ov-col .v,.ov-col .stack{transition:transform .2s cubic-bezier(.16,1,.3,1),filter .2s ease}
+@media (hover:hover) and (pointer:fine){
+  .ov-stat:hover,.ov-job:hover,.ov-due:hover{border-color:rgba(130,236,228,.65);
+    box-shadow:0 0 0 1px rgba(130,236,228,.25),0 10px 28px -10px rgba(130,236,228,.45)}
+  .ov-stat:hover>*,.ov-job:hover>*,.ov-due:hover>*{transform:translateY(-2px)}
+  .yearbar .chip:not(.on):hover,.seg button:not(.on):hover,.btn:hover,#ov-clrk:hover{
+    border-color:rgba(130,236,228,.7);box-shadow:0 0 14px -2px rgba(130,236,228,.55)}
+  .ov-col:hover:not(:disabled) .stack{filter:brightness(1.18) drop-shadow(0 0 6px rgba(130,236,228,.35))}
+  .ov-col:hover:not(:disabled) .v{transform:translateY(-3px)}
+}
+.ov-stat:active,.ov-job:active,.ov-due:active,.ov-unknown:active,.yearbar .chip:active,.seg button:active,.btn:active,#ov-clrk:active,.ov-col:active:not(:disabled){
+  transform:scale(.96);transition-duration:.08s}
+/* lower cards rise in once as they scroll into view; only cards that start below the fold get .rv (set by JS) */
+.ov-page:not(.ov-live) .ov-hop.rv{animation:none}
+.rv{opacity:0;transform:translateY(18px)}
+.rv.rv-in{opacity:1;transform:none;transition:opacity .4s cubic-bezier(.16,1,.3,1),transform .4s cubic-bezier(.16,1,.3,1)}
+@media (prefers-reduced-motion:reduce){
+  .ov-stat>*,.ov-job>*,.ov-due>*,.ov-col .v{transform:none!important}
+  .ov-stat:active,.ov-job:active,.ov-due:active,.ov-unknown:active,.yearbar .chip:active,.seg button:active,.btn:active,#ov-clrk:active,.ov-col:active{transform:none}
+  .rv{transform:none}
+  .rv.rv-in{transition:opacity .2s linear}
+}
+/* clicking a khet or province area must not leave the browser's focus box on the map (keyboard focus keeps it) */
+#ov-map path.leaflet-interactive:focus:not(:focus-visible){outline:none}
