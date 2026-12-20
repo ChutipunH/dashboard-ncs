@@ -1,7 +1,8 @@
 import { html, raw } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo, khetSummary, payMonths } from '../rules.js';
+import { khetSumTpl } from './khetsum.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
 import { growthSeries } from '../growth.js';
@@ -161,9 +162,11 @@ function withoutCancelled(rows, f) {
 
 // Everything the page shows for a set of filters, as markup per region. The DOM adapter in
 // mount writes a region only when its markup changed, so no caller decides what to redraw.
-export function regions(state, f, prov = null) {
+export function regions(state, f, prov = null, sum = {}) {
   const today = state.today;
   const yearRows = scopeRows(state.rows, { year: f.year });
+  const sumMonth = sum.month || String(today ?? '').slice(0, 7);
+  const byMonth = sum.mode === 'month';
   const scoped = scopeRows(state.rows, f);
   return {
     years: String(yearChipsTpl(state, { filters: f }, 'overview')),
@@ -172,6 +175,8 @@ export function regions(state, f, prov = null) {
     status: String(statusTpl(scoped, f)),
     due: String(dueTpl(scoped, f, today)),
     jobs: String(jobsTpl(scoped, f, today)),
+    sum: String(khetSumTpl(khetSummary(yearRows, byMonth ? sumMonth : null),
+      { mode: byMonth ? 'month' : 'all', month: sumMonth, months: payMonths(yearRows), khet: f.khet || null, today, year: f.year })),
   };
 }
 
@@ -190,11 +195,12 @@ export function render(state, route) {
 </div>
 <section class="card ov-duecard ov-hop" style="--d:7" id="ov-due">${raw(r.due)}</section>
 <section class="card ov-jobs" id="ov-jobs" aria-live="polite"${hasJobs(f) ? '' : ' hidden'}><div id="ov-jobsbody">${raw(r.jobs)}</div></section>
+<section class="card ov-sum" id="ov-sum" aria-label="สรุปรายเขต">${raw(r.sum)}</section>
 <section class="card ov-growth" id="ov-growth" aria-label="การเติบโตรายเดือน"></section>
 </div>`;
 }
 
-const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', status: '#ov-status', due: '#ov-due', jobs: '#ov-jobsbody' };
+const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', status: '#ov-status', due: '#ov-due', sum: '#ov-sum', jobs: '#ov-jobsbody' };
 
 let mapInst = null;
 let unbind = null;
@@ -206,7 +212,8 @@ export function mount(root, state, route) {
   const today = state.today;
   let cur = overviewFilters(route?.filters);
   let prov = null; // province zoomed into on the map; not part of the link
-  let shown = regions(state, cur, prov);
+  let sumUi = { mode: 'all', month: String(today ?? '').slice(0, 7) }; // summary table view; not part of the link
+  let shown = regions(state, cur, prov, sumUi);
   const page = root.querySelector('.ov-page');
   const $ = (id) => root.querySelector(id);
 
@@ -244,12 +251,17 @@ export function mount(root, state, route) {
   };
   // write only the regions whose markup changed
   function paint() {
-    const next = regions(state, cur, prov);
+    const next = regions(state, cur, prov, sumUi);
+    const focusId = document.activeElement?.id || null;
+    const focusSel = document.activeElement?.dataset?.summode ? `[data-summode="${document.activeElement.dataset.summode}"]` : null;
     for (const [k, id] of Object.entries(REGION_ID)) {
       if (next[k] === shown[k]) continue;
       if (k === 'side' && raf) { cancelAnimationFrame(raf); raf = 0; }
       const el = $(id); if (el) el.innerHTML = next[k];
     }
+    // a control inside a rewritten region keeps the keyboard focus
+    const back = (focusSel && root.querySelector(focusSel)) || (focusId && document.activeElement === document.body && $(`#${focusId}`));
+    if (back && document.activeElement !== back) back.focus();
     shown = next;
     const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
     const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
@@ -259,7 +271,7 @@ export function mount(root, state, route) {
   // cards that start below the fold rise in once when scrolled to; content stays visible without JS
   io?.disconnect(); io = null;
   if (typeof IntersectionObserver === 'function') {
-    const late = [...root.querySelectorAll('.ov-side > .card, .ov-statwrap, .ov-duecard, .ov-jobs, .ov-growth')]
+    const late = [...root.querySelectorAll('.ov-side > .card, .ov-statwrap, .ov-duecard, .ov-jobs, .ov-sum, .ov-growth')]
       .filter((el) => el.getBoundingClientRect().top > innerHeight);
     if (late.length) {
       io = new IntersectionObserver((es) => {
@@ -282,13 +294,21 @@ export function mount(root, state, route) {
     if (col && root.contains(col)) { if (!col.disabled) change({ khet: col.dataset.khet }); return; }
     const g = e.target.closest('[data-group]');
     if (g && root.contains(g)) { change({ group: g.dataset.group }); return; }
+    const sk = e.target.closest('[data-sumkhet]');
+    if (sk && root.contains(sk)) { change({ khet: sk.dataset.sumkhet }); return; }
+    const sm = e.target.closest('[data-summode]');
+    if (sm && root.contains(sm)) { if (sumUi.mode !== sm.dataset.summode) { sumUi = { ...sumUi, mode: sm.dataset.summode }; paint(); } return; }
     if (e.target.closest('#ov-clrk')) change({ khet: cur.khet });
+  };
+  const onChange = (e) => {
+    if (e.target?.id === 'ov-summonth') { sumUi = { ...sumUi, month: e.target.value }; paint(); }
   };
   const q = $('#ov-q');
   const onInput = (e) => change({ q: e.target.value });
   root.addEventListener('click', onClick);
+  root.addEventListener('change', onChange);
   q?.addEventListener('input', onInput);
-  unbind = () => { root.removeEventListener('click', onClick); q?.removeEventListener('input', onInput); };
+  unbind = () => { root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
 
   mapInst = mountThaiMap($('#ov-map'), {
     rows: mapRows(state.rows, cur), khet: cur.khet,

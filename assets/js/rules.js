@@ -39,6 +39,7 @@ export function statusGroup(status) {
 // งวด and ช่องเงิน (see GLOSSARY.md). Y1–Y3 follow the status text in Excel; งานเพิ่ม has none,
 // so it follows its invoice and pay dates.
 const ITEMS = [['y1', 'Y1 งานมิเตอร์'], ['y2', 'Y2 ก่อสร้าง/หม้อแปลง'], ['y3', 'Y3 บริการอื่น ๆ'], ['extra', 'งานเพิ่ม']];
+export const ITEM_LABEL = Object.fromEntries(ITEMS);
 export const BUCKETS = ['collected', 'awaiting', 'unbilled'];
 export const BUCKET_LABEL = { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกใบแจ้งหนี้' };
 // the status group whose colour a bucket borrows
@@ -156,4 +157,37 @@ export function upcoming(rows, today, n = 5) {
   }
   items.sort((a, b) => (a.kind === b.kind ? a.days - b.days : a.kind === 'overdue' ? -1 : 1));
   return items.slice(0, n).map((i) => i.row);
+}
+
+// Per-khet summary like the paper report: jobs, power-on, and money paid per งวด kind.
+// No month: every job (paid or not) and all money paid. With a month ('YYYY-MM'): only jobs with a
+// payment dated in that month, and only that month's money. งานยกเลิก are never counted.
+const SUM_KEYS = ['count', 'powered', 'working', 'y1', 'y2', 'y3', 'extra', 'total'];
+export function khetSummary(rows, month = null) {
+  const by = new Map();
+  for (const row of rows) {
+    if (isCancelled(row)) continue;
+    const paid = itemsOf(row).filter((it) => it.bucket === 'collected' && (!month || String(it.pay ?? '').startsWith(month)));
+    if (month && !paid.length) continue;
+    const khet = row.khet || NO_KHET;
+    const e = by.get(khet) ?? { khet, ...Object.fromEntries(SUM_KEYS.map((k) => [k, 0])) };
+    e.count++;
+    if (row.powerOn === 'จ่ายไฟแล้ว') e.powered++; else e.working++;
+    for (const it of paid) { e[it.key] += it.amount; e.total += it.amount; }
+    by.set(khet, e);
+  }
+  const rank = (k) => { const i = KHETS.indexOf(k); return i < 0 ? KHETS.length : i; };
+  const list = [...by.values()].sort((a, b) => rank(a.khet) - rank(b.khet) || a.khet.localeCompare(b.khet, 'th'));
+  const sum = Object.fromEntries(SUM_KEYS.map((k) => [k, list.reduce((n, e) => n + e[k], 0)]));
+  return { rows: list, sum };
+}
+
+// months ('YYYY-MM') with money paid, newest first
+export function payMonths(rows) {
+  const set = new Set();
+  for (const row of rows) {
+    if (isCancelled(row)) continue;
+    for (const it of itemsOf(row)) if (it.bucket === 'collected' && /^\d{4}-\d{2}/.test(it.pay ?? '')) set.add(it.pay.slice(0, 7));
+  }
+  return [...set].sort().reverse();
 }

@@ -1,0 +1,38 @@
+import { html, raw } from '../html.js';
+import { thaiDate } from '../format.js';
+import { thaiMonth } from '../growth.js';
+import { ITEM_LABEL, NO_KHET } from '../rules.js';
+
+// The per-khet summary card (like the paper report): since the start, or one month by pay date.
+const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (n) => (n ? n.toLocaleString('en-US') : '0');
+const amt = (n) => (Math.abs(n) >= 0.005 ? money.format(n) : '–');
+const MONEY_KEYS = ['y1', 'y2', 'y3', 'extra'];
+
+const cells = (e) => html`<td>${num(e.count)}</td><td>${num(e.powered)}</td><td>${num(e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${amt(e[k])}</td>`)}<td class="t">${amt(e.total)}</td>`;
+
+// summary: khetSummary(...); ui: { mode: 'all'|'month', month, months, khet, today, year }
+export function khetSumTpl(summary, ui = {}) {
+  const month = ui.mode === 'month';
+  const opts = [...new Set([ui.month, ...(ui.months ?? [])].filter(Boolean))].sort().reverse();
+  const sub = month
+    ? `รับชำระใน ${thaiMonth(ui.month, true)} · นับงานที่มีการชำระในเดือนนี้`
+    : `สะสมตั้งแต่ต้น ถึง ${thaiDate(ui.today)}`;
+  const cur = month ? 'month' : 'all';
+  const seg = (m, label) => html`<button type="button" data-summode="${m}" class="${cur === m ? 'on' : ''}" aria-pressed="${cur === m ? 'true' : 'false'}">${label}</button>`;
+  const head = html`<div class="ov-sum-head"><div><h2 class="ov-h">สรุปรายเขต${ui.year ? ` ปี ${Number(ui.year) + 543}` : ''}</h2><div class="lbl">${sub}</div></div>
+  <div class="g-tools"><div class="seg" role="group" aria-label="ช่วงเวลา">${seg('all', 'สะสมตั้งแต่ต้น')}${seg('month', 'เฉพาะเดือน')}</div>${month
+    ? html`<select id="ov-summonth" aria-label="เลือกเดือนที่รับชำระ">${opts.map((m) => html`<option value="${m}"${m === ui.month ? raw(' selected') : ''}>${thaiMonth(m, true)}</option>`)}</select>`
+    : ''}</div></div>`;
+  if (!summary?.rows?.length) {
+    return html`${head}<div class="ov-jobhint">${month ? 'ไม่มีการรับชำระในเดือนนี้' : 'ยังไม่มีงาน'}</div>`;
+  }
+  return html`${head}
+  <div class="ov-sum-scroll"><table class="ov-sumt">
+    <thead><tr><th rowspan="2" scope="col">เขต</th><th rowspan="2" scope="col">จำนวนงาน</th><th rowspan="2" scope="col">จ่ายไฟแล้ว</th><th rowspan="2" scope="col">ระหว่างดำเนินงาน</th><th colspan="5" scope="colgroup" class="grp">รับชำระเงินแล้ว (บาท)</th></tr>
+    <tr>${MONEY_KEYS.map((k) => html`<th scope="col">${ITEM_LABEL[k]}</th>`)}<th scope="col">รวม</th></tr></thead>
+    <tbody>${summary.rows.map((e) => html`<tr${ui.khet === e.khet ? raw(' class="sel"') : ''}>
+      <th scope="row">${e.khet === NO_KHET ? e.khet : html`<button type="button" class="ov-sumk" data-sumkhet="${e.khet}" aria-pressed="${ui.khet === e.khet ? 'true' : 'false'}">${e.khet}</button>`}</th>${cells(e)}</tr>`)}</tbody>
+    <tfoot><tr><th scope="row">รวม</th>${cells(summary.sum)}</tr></tfoot>
+  </table></div>`;
+}
