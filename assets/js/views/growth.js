@@ -1,7 +1,7 @@
 import { html, raw } from '../html.js';
 import { esc, baht } from '../format.js';
 import { thaiMonth, growthSeries, growthCompare } from '../growth.js';
-import { REGIONS, OTHER } from '../rules.js';
+import { REGIONS, OTHER, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 
 const REGION_COLOR = { 'กฟน.': '#3f9cff', 'กฟฉ.': '#f0702a', 'กฟก.': '#9e87f8', 'กฟต.': '#1dbe3c', [OTHER]: '#9aa3c7' };
 export const REGION_COLORS = [...REGIONS.map(([p]) => p), OTHER].map((k) => [k, REGION_COLOR[k]]);
@@ -29,6 +29,14 @@ const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const arrow = (v) => (v > 0 ? '▲' : v < 0 ? '▼' : '');
 const pctTxt = (p) => `${p > 0 ? '+' : ''}${p.toFixed(0)}%`;
 
+// the stacked layers of a bar: per งวด kind (money split by kind), one colour for a khet, or per ภาค
+const byKind = (s, ui) => ui.metric === 'money' && ui.split === 'item' && !!s.byItem;
+export function layers(s, ui) {
+  if (byKind(s, ui)) return ITEM_KEYS.map((k) => ({ key: k, label: ITEM_NAME[k], color: ITEM_COLOR[k], v: s.byItem[k] }));
+  if (ui.khet) return [{ key: '', label: '', color: KHET_COLOR, v: s.total }];
+  return REGION_COLORS.map(([k, c]) => ({ key: k, label: k, color: c, v: s.byRegion[k] }));
+}
+
 export function selectedIndex(series, month) {
   const i = series.months.indexOf(month);
   return i >= 0 ? i : series.months.length - 1;
@@ -38,14 +46,14 @@ function barsSvg(s, ui, sel) {
   const W = ui.width, n = s.months.length, bw = (W - PL - PR) / n;
   const T = 18, B = 26, max = nice(Math.max(...s.total));
   const y = (v) => T + (BAR_H - T - B) * (1 - v / max);
-  const regs = ui.khet ? [['', KHET_COLOR]] : REGION_COLORS;
+  const ls = layers(s, ui);
   const grid = [0, max / 2, max].map((t) => html`<line class="grid" x1="${PL}" x2="${W - PR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${PL - 6}" y="${y(t) + 4}" text-anchor="end">${short(t, ui.metric)}</text>`);
   const bars = s.months.map((m, i) => {
     const x = PL + i * bw, w = Math.min(bw * 0.62, 46), cx = x + (bw - w) / 2;
     let acc = 0;
-    const vals = regs.map(([k]) => (ui.khet ? s.total[i] : s.byRegion[k][i]));
+    const vals = ls.map((l) => l.v[i]);
     const topIdx = vals.map((v) => v > 0).lastIndexOf(true);
-    const parts = regs.map(([, c], j) => {
+    const parts = ls.map(({ color: c }, j) => {
       const v = vals[j];
       if (!v) return '';
       const y0 = y(acc), y1 = y(acc + v);
@@ -78,6 +86,7 @@ function head(s, ui, sel) {
   return html`<div class="g-head"><h2>การเติบโตรายเดือน${ui.khet ? ` · ${ui.khet}` : ''}</h2>
     <div class="g-tools">
       <div class="seg" data-seg="metric"><button type="button" data-v="count" class="${on(ui.metric === 'count')}" aria-pressed="${ui.metric === 'count'}">จำนวนงานใหม่</button><button type="button" data-v="money" class="${on(ui.metric === 'money')}" aria-pressed="${ui.metric === 'money'}">ยอดรับชำระ</button></div>
+      ${ui.metric === 'money' ? html`<div class="seg" data-seg="split"><button type="button" data-v="region" class="${on(ui.split !== 'item')}" aria-pressed="${ui.split !== 'item'}">แยกตามภาค</button><button type="button" data-v="item" class="${on(ui.split === 'item')}" aria-pressed="${ui.split === 'item'}">แยกตามประเภทเงิน</button></div>` : ''}
       ${s ? html`<select id="g-month" aria-label="เดือน">${s.months.map((m, i) => html`<option value="${m}"${i === sel ? raw(' selected') : ''}>${thaiMonth(m, true)}</option>`)}</select>` : ''}
       <div class="seg" data-seg="cmp"><button type="button" data-v="prev" class="${on(ui.cmp === 'prev')}" aria-pressed="${ui.cmp === 'prev'}">เทียบเดือนก่อน</button><button type="button" data-v="first" class="${on(ui.cmp === 'first')}" aria-pressed="${ui.cmp === 'first'}">เทียบเดือนแรก</button></div>
     </div></div>`;
@@ -104,10 +113,15 @@ export function growthTpl(series, ui) {
     <div class="kpi"><span>เทียบกับ ${cmpName}</span><b class="${cls(c.diff)}">${c.diff === null ? '—' : `${arrow(c.diff)} ${fmtD(c.diff, metric)}`}</b><small>${baseNote}</small></div>
     <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${cmpName}`}</small></div>
   </div>
-  ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.filter(([k]) => k !== OTHER || series.byRegion[k].some((v) => v > 0)).map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
+  ${legend(series, ui)}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
     <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
   ${undatedNote(series, ui)}`;
+}
+
+function legend(s, ui) {
+  const ls = layers(s, ui).filter((l) => l.label && (l.key !== OTHER || l.v.some((v) => v > 0)));
+  return ls.length ? html`<div class="g-leg">${ls.map((l) => html`<span><i style="background:${l.color}"></i>${l.label}</span>`)}</div>` : '';
 }
 
 function tipHtml(series, ui, kind, i) {
@@ -115,12 +129,12 @@ function tipHtml(series, ui, kind, i) {
   if (kind === 'line') {
     return html`<b>สะสมถึง ${m}</b><div><span>เดือนนี้</span><b>${fmtV(series.total[i], ui.metric)}</b></div><div><span>สะสม</span><b>${fmtV(series.cum[i], ui.metric)}</b></div>`;
   }
-  const regs = ui.khet ? [] : REGION_COLORS.filter(([k]) => series.byRegion[k][i]);
-  return html`<b>${m}</b>${regs.map(([k, c]) => html`<div><span><i style="background:${c}"></i>${k}</span><b>${short(series.byRegion[k][i], ui.metric)}</b></div>`)}<div><span>รวม</span><b>${fmtV(series.total[i], ui.metric)}</b></div>`;
+  const ls = layers(series, ui).filter((l) => l.label && l.v[i]);
+  return html`<b>${m}</b>${ls.map((l) => html`<div><span><i style="background:${l.color}"></i>${l.label}</span><b>${short(l.v[i], ui.metric)}</b></div>`)}<div><span>รวม</span><b>${fmtV(series.total[i], ui.metric)}</b></div>`;
 }
 
 export function mountGrowth(el, getRows, today) {
-  const ui = { metric: 'count', cmp: 'prev', month: null, khet: null, today, width: 800 };
+  const ui = { metric: 'count', cmp: 'prev', split: 'region', month: null, khet: null, today, width: 800 };
   let series = null;
   let ro = null;
   const tip = document.createElement('div');
@@ -142,7 +156,8 @@ export function mountGrowth(el, getRows, today) {
   const onClick = (e) => {
     const b = e.target.closest('.seg button');
     if (b && el.contains(b)) {
-      if (b.parentElement.dataset.seg === 'metric') { ui.metric = b.dataset.v; fresh(); } else { ui.cmp = b.dataset.v; render(); }
+      const seg = b.parentElement.dataset.seg;
+      if (seg === 'metric') { ui.metric = b.dataset.v; fresh(); } else if (seg === 'split') { ui.split = b.dataset.v; render(); } else { ui.cmp = b.dataset.v; render(); }
       return;
     }
     const g = e.target.closest('.bar-g');

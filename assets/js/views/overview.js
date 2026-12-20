@@ -1,7 +1,7 @@
 import { html, raw } from '../html.js';
 import { baht } from '../format.js';
 import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo, khetSummary, payMonths } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo, khetSummary, payMonths, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 import { khetSumTpl } from './khetsum.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
@@ -82,6 +82,12 @@ export function revSparkTpl(scoped, today) {
   return html`<svg class="ov-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="ov-spark-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#82ece4" stop-opacity=".16"/><stop offset="1" stop-color="#82ece4" stop-opacity="0"/></linearGradient></defs><path class="ax" d="M1 2L1 39L100 39" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="${line}L98 39L4 39Z" fill="url(#ov-spark-g)"/><path d="${line}" fill="none" stroke="#82ece4" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
+// รับชำระแล้ว split by งวด kind, under its legend row (same colours as the growth chart)
+export function paidByKind(scoped) {
+  const s = khetSummary(scoped).sum;
+  return html`<div class="ov-legsub" aria-label="รับชำระแล้วแยกตามประเภท">${ITEM_KEYS.map((k) => html`<div><span><i style="background:${ITEM_COLOR[k]}"></i>${ITEM_NAME[k]}</span><b>${full(s[k])}</b></div>`)}</div>`;
+}
+
 export function sideTpl(scoped, all, f = {}, today = null) {
   const money = revenueByMoney(scoped); // warns once per render on mismatch
   const active = scoped.filter((r) => !isCancelled(r)).length;
@@ -96,7 +102,7 @@ export function sideTpl(scoped, all, f = {}, today = null) {
     <div class="ov-hero" id="ov-hero">${full(money.collected)}</div>
     <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} สาขา</div></div>
   ${gauge(money)}
-  <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>`)}</div>
+  <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>${k === 'collected' ? paidByKind(scoped) : ''}`)}</div>
 </section>
 <section class="card ov-khetcard ov-hop" style="--d:2" aria-label="ปริมาณงานแยกเขต">
   <div class="ov-khead">

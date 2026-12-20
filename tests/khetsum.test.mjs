@@ -63,3 +63,34 @@ test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empt
   assert.equal((month.match(/data-sumkhet=/g) || []).length, KHETS.length, 'every khet row, all zero');
   assert.match(month, /<tfoot>[\s\S]*<td>0<\/td>/);
 });
+
+test('money split by งวด kind: revenue card, pin card, growth chart', async () => {
+  const { paidByKind, sideTpl } = await import('../assets/js/views/overview.js');
+  const { popupHtml } = await import('../assets/js/views/thmap.js');
+  const { growthSeries } = await import('../assets/js/growth.js');
+  const { growthTpl, layers } = await import('../assets/js/views/growth.js');
+  const { ITEM_KEYS, ITEM_NAME } = await import('../assets/js/rules.js');
+  const { baht } = await import('../assets/js/format.js');
+  const s = khetSummary(rows).sum;
+  // revenue card: four rows under รับชำระแล้ว that add up to it
+  const sub = String(paidByKind(rows));
+  for (const k of ITEM_KEYS) assert.ok(sub.includes(`${ITEM_NAME[k]}</span><b>${baht(Math.round(s[k]))}</b>`), k);
+  assert.match(String(sideTpl(rows, rows, {})), /รับชำระแล้ว<\/span><b>[^<]*<\/b><\/div><div class="ov-legsub"/);
+  assert.equal(ITEM_NAME.y1, 'รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า');
+  // pin card: only kinds with money
+  const r = live.find((x) => itemsOf(x).some((i) => i.amount > 0) && itemsOf(x).some((i) => !(i.amount > 0)));
+  const pop = popupHtml(r);
+  for (const it of itemsOf(r)) assert.equal(pop.includes(`<span>${ITEM_NAME[it.key]}</span>`), it.amount > 0, it.key);
+  // growth: money per kind adds up to the month total; the switch only shows for money
+  const g = growthSeries(rows, 'money', '2026-12-19');
+  g.months.forEach((_, i) => assert.ok(Math.abs(ITEM_KEYS.reduce((n, k) => n + g.byItem[k][i], 0) - g.total[i]) < 0.005));
+  assert.equal(growthSeries(rows, 'count', '2026-12-19').byItem, null);
+  const ui = { metric: 'money', split: 'item', cmp: 'prev', month: null, khet: null, today: '2026-12-19', width: 600 };
+  assert.deepEqual(layers(g, ui).map((l) => l.key), ITEM_KEYS);
+  assert.deepEqual(layers(g, { ...ui, khet: 'กฟน.2' }).map((l) => l.key), ITEM_KEYS, 'kinds stay split inside a khet');
+  assert.equal(layers(g, { ...ui, split: 'region', khet: 'กฟน.2' }).length, 1);
+  const out = String(growthTpl(g, ui));
+  assert.match(out, /data-seg="split"[\s\S]*data-v="item" class="on" aria-pressed="true">แยกตามประเภทเงิน/);
+  assert.match(out, /<div class="g-leg">[\s\S]*ค่า Hotline เชื่อมสาย/);
+  assert.doesNotMatch(String(growthTpl(growthSeries(rows, 'count', '2026-12-19'), { ...ui, metric: 'count' })), /data-seg="split"/);
+});

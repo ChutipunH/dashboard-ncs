@@ -3,7 +3,7 @@
 import { html } from '../html.js';
 import { baht, esc } from '../format.js';
 import { buildHash } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, rowGroup, byKhet } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, rowGroup, byKhet, itemsOf, ITEM_NAME } from '../rules.js';
 
 export const TH_BOUNDS = [[5.5, 97.2], [20.6, 105.8]];
 const MAX_BOUNDS = [[3.5, 94.5], [22.5, 108.5]];
@@ -15,6 +15,7 @@ export function popupHtml(r) {
   return String(html`<a class="mp-card" href="${buildHash('detail', {}, r.id)}">
   <b class="mp-name">${r.branchName}</b>
   <span class="mp-row"><span class="badge st-${g}">${GROUP_LABEL[g]}</span><b>${baht(r.total)}</b></span>
+  ${itemsOf(r).filter((it) => it.amount > 0).map((it) => html`<span class="mp-it"><span>${ITEM_NAME[it.key]}</span><b>${baht(it.amount)}</b></span>`)}
 </a>`);
 }
 

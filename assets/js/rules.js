@@ -41,6 +41,11 @@ export function statusGroup(status) {
 // names as in the PEA paper report (owner, 2026-12-20)
 const ITEMS = [['y1', 'รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า (คำร้อง Y1)'], ['y2', 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)'], ['y3', 'ค่า Hotline เชื่อมสาย (คำร้อง Y3)'], ['extra', 'งานเพิ่ม']];
 export const ITEM_LABEL = Object.fromEntries(ITEMS);
+export const ITEM_KEYS = ITEMS.map(([k]) => k);
+// the name without the request code: 'ค่าก่อสร้างขยายเขต (คำร้อง Y2)' -> 'ค่าก่อสร้างขยายเขต'
+export const ITEM_NAME = Object.fromEntries(ITEMS.map(([k, l]) => [k, l.replace(/ \(.*\)$/, '')]));
+// one colour per งวด kind wherever money is split by kind (validated for colour-blind separation on the dark surface)
+export const ITEM_COLOR = { y1: '#1b9cc9', y2: '#e8622f', y3: '#9b5ae8', extra: '#6fae12' };
 export const BUCKETS = ['collected', 'awaiting', 'unbilled'];
 export const BUCKET_LABEL = { collected: 'รับชำระแล้ว', awaiting: 'รอชำระ', unbilled: 'ยังไม่ออกใบแจ้งหนี้' };
 // the status group whose colour a bucket borrows

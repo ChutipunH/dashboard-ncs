@@ -1,4 +1,4 @@
-import { itemsOf, regionOf, isCancelled, REGIONS, OTHER } from './rules.js';
+import { itemsOf, regionOf, isCancelled, REGIONS, OTHER, ITEM_KEYS } from './rules.js';
 
 const REGION_KEYS = REGIONS.map(([p]) => p);
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -29,27 +29,33 @@ export function growthSeries(rows, metric, today) {
     const reg = regionOf(r.khet);
     if (metric === 'count') {
       const ym = ymOf(r.startDate);
-      if (ym) pts.push([ym, reg, 1]);
+      if (ym) pts.push([ym, reg, 1, null]);
     } else {
       for (const it of itemsOf(r)) {
         if (it.bucket !== 'collected') continue;
-        if (it.pay) pts.push([ymOf(it.pay), reg, it.amount]);
+        if (it.pay) pts.push([ymOf(it.pay), reg, it.amount, it.key]);
         else { undated.count++; undated.amount += it.amount; }
       }
     }
   }
   if (!pts.length) {
     // nothing to plot; still report collected งวด that lack a pay date
-    return undated.count ? { months: [], byRegion: {}, total: [], cum: [], undated } : null;
+    return undated.count ? { months: [], byRegion: {}, byItem: null, total: [], cum: [], undated } : null;
   }
   const yms = pts.map((p) => p[0]).sort();
   const months = monthsBetween(yms[0], [ymOf(today), yms.at(-1)].sort().at(-1));
   const byRegion = Object.fromEntries([...REGION_KEYS, OTHER].map((k) => [k, months.map(() => 0)]));
-  for (const [ym, reg, v] of pts) byRegion[reg][months.indexOf(ym)] += v;
+  // money only: the same amounts split by งวด kind
+  const byItem = metric === 'count' ? null : Object.fromEntries(ITEM_KEYS.map((k) => [k, months.map(() => 0)]));
+  for (const [ym, reg, v, key] of pts) {
+    const i = months.indexOf(ym);
+    byRegion[reg][i] += v;
+    if (byItem) byItem[key][i] += v;
+  }
   const total = months.map((_, i) => Object.values(byRegion).reduce((n, a) => n + a[i], 0));
   const cum = [];
   total.reduce((acc, v, i) => (cum[i] = acc + v), 0);
-  return { months, byRegion, total, cum, undated };
+  return { months, byRegion, byItem, total, cum, undated };
 }
 
 export function growthCompare(series, i, mode) {
