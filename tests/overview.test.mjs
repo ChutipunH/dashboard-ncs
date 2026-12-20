@@ -16,9 +16,10 @@ const khet0 = byKhet(rows)[0].khet;
 test('overview basics', () => {
   const out = String(render(state, route()));
   assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/);
-  // unbilled money is not shown on the revenue card (owner, 2026-12-20)
-  assert.doesNotMatch(out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0], /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8/);
-  assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /ใกล้ครบกำหนด/);
+  // unbilled money is not drawn on the revenue card (owner, 2026-12-20); only the note names it
+  const rev = out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0].replace(/<p class="ov-revnote">[\s\S]*?<\/p>/, '');
+  assert.doesNotMatch(rev, /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8/);
+  assert.match(out, /aria-label="ปริมาณงานแยกเขต"/); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /กำหนดเสร็จงาน/);
   assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
@@ -35,7 +36,7 @@ test('overview khet filter', () => {
 test('overview empty state has no NaN', () => {
   const out = String(render({ ...state, rows: [] }, route()));
   assert.ok(!/NaN|undefined/.test(out));
-  assert.match(out, /ไม่มีงานใกล้ครบกำหนด/);
+  assert.match(out, /ไม่มีงานที่เลยหรือใกล้กำหนดเสร็จ/);
 });
 
 test('overview upcoming tags and escaping', () => {
@@ -48,7 +49,8 @@ test('overview money figures and unknown line', () => {
   const out = String(render(state, route()));
   assert.ok(!out.includes('฿฿'));
   for (const f of ['฿749,500', '฿716,750', '฿2,352,500']) assert.ok(out.includes(f), f); // total still includes unbilled
-  assert.ok(!out.includes('฿886,250'), 'unbilled amount is not shown');
+  // unbilled money is never a legend row or an arc, only the note that explains the gap to the total
+  assert.match(out, /class="ov-revnote">มูลค่างานทั้งหมดรวมเงินที่ยังไม่ออกใบแจ้งหนี้ ฿886,250<br>นับเฉพาะงานที่มีหนังสืออ้างอิง ไม่รวมงานยกเลิก/);
   assert.match(out, /ไม่ทราบสถานะ 1 สาขา/);
 });
 
@@ -57,12 +59,13 @@ const khetsInOrder = (out) => [...out.matchAll(/data-khet="([^"]*)"/g)].map((m) 
 
 test('overview hero is collected revenue with year label', () => {
   const out = String(render(state, route()));
-  assert.match(out, />รายได้รวม</);
+  assert.match(out, />รับชำระแล้ว</);
+  assert.doesNotMatch(out, /รายได้รวม/);
   assert.ok(out.includes(`>${baht(Math.round(coll.collected))}<`));
   assert.match(out, /จากมูลค่างานทั้งหมด/);
   assert.ok(out.includes(Math.round((coll.collected / coll.total) * 100) + '%'));
   const y = String(render(state, route({ year: '2026' })));
-  assert.match(y, />รายได้รวม ปี 2569</);
+  assert.match(y, />รับชำระแล้ว ปี 2569</);
 });
 
 test('overview: declutter, map tag hidden until a khet is chosen', () => {
@@ -117,10 +120,10 @@ test('scopeRows filters khet and year only', () => {
 test('sideTpl title and selected column', () => {
   const f = { khet: 'กฟต.2' };
   const out = String(sideTpl(scopeRows(sample, f, T), sample, f));
-  assert.match(out, /รายได้รวม · กฟต\.2/);
+  assert.match(out, /รับชำระแล้ว · กฟต\.2/);
   assert.match(out, /class="ov-col[^"]*\bsel\b[^"]*"[^>]*data-khet="กฟต\.2"/);
   assert.match(out, /class="ov-col[^"]*\bdim\b[^"]*"[^>]*data-khet="กฟน\.1"/);
-  assert.match(String(sideTpl(sample, sample, { year: '2026' })), /รายได้รวม ปี 2569</);
+  assert.match(String(sideTpl(sample, sample, { year: '2026' })), /รับชำระแล้ว ปี 2569</);
 });
 
 test('statusTpl status buttons with aria-pressed; dueTpl title follows the khet', () => {
@@ -128,7 +131,7 @@ test('statusTpl status buttons with aria-pressed; dueTpl title follows the khet'
   const out = String(statusTpl(sc, { group: 'pending' }));
   assert.match(out, /<button[^>]*data-group="pending"[^>]*aria-pressed="true"/);
   assert.match(out, /<button[^>]*data-group="done"[^>]*aria-pressed="false"/);
-  assert.match(String(dueTpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /ใกล้ครบกำหนด \/ เลยกำหนด · กฟต\.2/);
+  assert.match(String(dueTpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /กำหนดเสร็จงาน · กฟต\.2/);
 });
 
 test('jobsTpl: empty until something is picked, khet list, links, q, escaping', () => {

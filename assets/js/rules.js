@@ -165,6 +165,28 @@ export function upcoming(rows, today, n = 5) {
   return items.slice(0, n).map((i) => i.row);
 }
 
+// The due list on the overview: counts of overdue and soon jobs, and which to show. Overdue jobs
+// come first, but `reserve` places are kept for soon jobs so they are never pushed out of sight.
+// all: every overdue and soon job.
+export function dueBoard(rows, today, { n = 5, reserve = 2, all = false } = {}) {
+  const over = [], soon = [];
+  for (const row of rows) {
+    if (isCancelled(row)) continue;
+    const { kind, days } = dueInfo(row, today);
+    if (kind === 'overdue') over.push({ row, kind, days });
+    else if (kind === 'soon') soon.push({ row, kind, days });
+  }
+  over.sort((a, b) => a.days - b.days);
+  soon.sort((a, b) => a.days - b.days);
+  let items;
+  if (all) items = [...over, ...soon];
+  else {
+    const o = Math.min(over.length, n - Math.min(soon.length, reserve, n));
+    items = [...over.slice(0, o), ...soon.slice(0, n - o)];
+  }
+  return { overdue: over.length, soon: soon.length, total: over.length + soon.length, items };
+}
+
 // Per-khet summary like the paper report: jobs, power-on, and money paid per งวด kind.
 // No month: every job (paid or not) and all money paid. With a month ('YYYY-MM'): only jobs with a
 // payment dated in that month, and only that month's money. งานยกเลิก are never counted.

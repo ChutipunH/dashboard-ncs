@@ -102,16 +102,17 @@ export function growthTpl(series, ui) {
   if (!series?.months.length) return html`${head(null, ui, -1)}<div class="g-empty">ยังไม่มีข้อมูล</div>${undatedNote(series, ui)}`;
   const sel = selectedIndex(series, ui.month);
   const month = series.months[sel];
-  const c = growthCompare(series, sel, ui.cmp);
-  const { metric } = ui;
-  const cmpName = c.baseIndex >= 0 ? thaiMonth(series.months[c.baseIndex]) : '—';
   const partial = month === String(ui.today).slice(0, 7);
+  const c = growthCompare(series, sel, ui.cmp, partial);
+  const { metric } = ui;
+  const baseMonth = c.baseIndex >= 0 ? thaiMonth(series.months[c.baseIndex]) : '—';
+  const cmpName = c.upTo ? `1–${c.upTo} ${baseMonth}` : baseMonth; // a running month is set against the same days
   const baseNote = c.base === null ? 'ไม่มีเดือนก่อนหน้า' : c.pct === null ? 'เดือนที่เทียบเป็น 0' : `${pctTxt(c.pct)} · จาก ${fmtV(c.base, metric)}`;
   return html`${head(series, ui, sel)}
   <div class="g-kpi">
     <div class="kpi"><span>${metric === 'count' ? 'งานใหม่' : 'รับชำระ'} ${thaiMonth(month, true)}</span><b>${fmtV(c.cur, metric)}</b><small>${metric === 'count' ? 'นับจากวันเริ่มงาน' : 'นับจากวันที่รับชำระแต่ละงวด'}</small>${partial ? html`<div class="partial">เดือนนี้ยังไม่จบ (ข้อมูลถึงวันที่ ${Number(String(ui.today).slice(8, 10))})</div>` : ''}</div>
     <div class="kpi"><span>เทียบกับ ${cmpName}</span><b class="${cls(c.diff)}">${c.diff === null ? '—' : `${arrow(c.diff)} ${fmtD(c.diff, metric)}`}</b><small>${baseNote}</small></div>
-    <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${cmpName}`}</small></div>
+    <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${baseMonth}`}</small></div>
   </div>
   ${legend(series, ui)}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>

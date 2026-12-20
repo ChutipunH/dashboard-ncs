@@ -99,7 +99,8 @@ select.chip option{color:#111;background:#fff}
 .kh-tip-sub{color:#8fb3b0}
 
 /* revenue */
-.ov-rev{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head gauge" "leg gauge";gap:16px 32px;align-items:start}
+.ov-rev{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head gauge" "leg gauge" "note note";gap:16px 32px;align-items:start}
+.ov-revnote{grid-area:note;margin:-4px 0 0;font-size:12px;line-height:1.6;color:#8fb3b0}
 .ov-rev-head{grid-area:head;min-width:0}
 .ov-rev .lbl{font-size:13px}
 .ov-hero{display:flex;align-items:flex-start;gap:.06em;font-size:clamp(44px,5.4vw,74px);font-weight:700;letter-spacing:-.03em;line-height:1;margin:8px 0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -171,7 +172,18 @@ select.chip option{color:#111;background:#fff}
 .ov-due{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;text-decoration:none;
   padding:7px 10px;margin:0 -10px;font-size:14px;border-radius:12px;border-bottom:1px solid rgba(255,255,255,.08)}
 .ov-due:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.ov-due:last-child{border:0}
+.ov-due:last-of-type{border:0}
+.ov-due .nm{display:grid;gap:1px;min-width:0}
+.ov-due .nm b{font-weight:500}
+.ov-due .nm small{font-size:12px;color:#8fb3b0}
+.ov-due-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ov-due-head .ov-h{margin:0}
+.ov-due-sum{display:flex;gap:6px}
+.ov-due-note{margin:4px 0 8px;font-size:12px;color:#8fb3b0;text-wrap:pretty}
+.ov-due-more{display:block;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid rgba(130,236,228,.22);
+  background:transparent;color:#a9f3ec;font:inherit;font-size:13px;cursor:pointer}
+.ov-due-more:hover{background:rgba(130,236,228,.08)}
+.ov-due-more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ov-tag{font-size:12px;padding:2px 9px;border-radius:99px;background:rgba(255,210,122,.2);color:#ffe2a8;white-space:nowrap}
 .ov-tag.over{background:rgba(255,154,184,.22);color:#ffc3d5}
 
@@ -193,7 +205,7 @@ select.chip option{color:#111;background:#fff}
 @media (prefers-reduced-motion:reduce){.ov-page .ov-hop,.ov-intro,.ov-col .stack{animation:none}}
 
 @media (max-width:560px){
-  .ov-rev{grid-template-columns:1fr;grid-template-areas:"head" "gauge" "leg"}.ov-gauge{justify-self:center;width:164px;height:164px}.ov-gc b{font-size:34px}
+  .ov-rev{grid-template-columns:1fr;grid-template-areas:"head" "gauge" "leg" "note"}.ov-gauge{justify-self:center;width:164px;height:164px}.ov-gc b{font-size:34px}
   .ov-cols{gap:6px}
 }
 @media (max-width:560px){.ov-hint{display:none}.ov-maptag{right:auto;left:12px;top:auto;bottom:34px}}

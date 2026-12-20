@@ -1,7 +1,7 @@
 import { html, raw } from '../html.js';
-import { baht } from '../format.js';
+import { baht, thaiDate } from '../format.js';
 import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, upcoming, dueInfo, itemsOf, khetSummary, payMonths, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, dueBoard, dueInfo, itemsOf, khetSummary, payMonths, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 import { khetSumTpl } from './khetsum.js';
 import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
@@ -29,7 +29,7 @@ function gauge(money) {
     return arc;
   });
   return html`<div class="ov-gauge"><svg viewBox="0 0 128 128" aria-hidden="true"><circle r="${R}" cx="64" cy="64" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>${arcs}</svg>
-    <div class="ov-gc"><div><b>${pct}%</b><span>รับชำระแล้ว</span></div></div></div>`;
+    <div class="ov-gc"><div><b>${pct}%</b><span>ของมูลค่างาน</span></div></div></div>`;
 }
 
 function dueTag(row, today) {
@@ -88,6 +88,12 @@ export function paidByKind(scoped) {
   return html`<div class="ov-legsub" aria-label="รับชำระแล้วแยกตามประเภท">${ITEM_KEYS.map((k) => html`<div><span><i style="background:${ITEM_COLOR[k]}"></i>${ITEM_NAME[k]}</span><b>${full(s[k])}</b></div>`)}</div>`;
 }
 
+// what the figures count, and why paid + awaiting falls short of the total (unbilled money is not drawn)
+export function revNote(money) {
+  const gap = Math.round(money.unbilled || 0);
+  return html`<p class="ov-revnote">${gap > 0 ? html`มูลค่างานทั้งหมดรวมเงินที่ยังไม่ออกใบแจ้งหนี้ ${full(gap)}<br>` : ''}นับเฉพาะงานที่มีหนังสืออ้างอิง ไม่รวมงานยกเลิก</p>`;
+}
+
 export function sideTpl(scoped, all, f = {}, today = null) {
   const money = revenueByMoney(scoped); // warns once per render on mismatch
   const active = scoped.filter((r) => !isCancelled(r)).length;
@@ -95,7 +101,7 @@ export function sideTpl(scoped, all, f = {}, today = null) {
   const max = Math.max(1, ...groups.flatMap((g) => g.cols.map((c) => c.count)));
   const nCols = groups.reduce((n, g) => n + g.cols.length, 0);
   const base = groups.reduce((n, g) => n + g.cols.reduce((m, c) => m + c.count, 0), 0);
-  const revTitle = `รายได้รวม${f.year ? ` ปี ${Number(f.year) + 543}` : ''}${kSuffix(f)}`;
+  const revTitle = `รับชำระแล้ว${f.year ? ` ปี ${Number(f.year) + 543}` : ''}${kSuffix(f)}`;
   let idx = 0;
   const month = paidThisMonth(scoped, today);
   return html`<section class="card ov-rev ov-hop" style="--d:1">
@@ -105,6 +111,7 @@ export function sideTpl(scoped, all, f = {}, today = null) {
     ${month > 0 ? html`<div class="ov-delta">${ARROW_UP}<b>${full(month)}</b><span>รับชำระเดือนนี้ (${thaiMonth(String(today).slice(0, 7))})</span></div>` : ''}</div>
   ${gauge(money)}
   <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>${k === 'collected' ? paidByKind(scoped) : ''}`)}</div>
+  ${revNote(money)}
 </section>
 <section class="card ov-khetcard ov-hop" style="--d:2" aria-label="ปริมาณงานแยกเขต">
   <div class="ov-khead">
@@ -126,12 +133,16 @@ export function statusTpl(scoped, f = {}) {
   ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${counts.cancelled} งาน · ไม่นับในยอด`) : ''}`;
 }
 
-export function dueTpl(scoped, f = {}, today) {
-  const soon = upcoming(scoped, today, 5);
-  return html`<h2 class="ov-h">ใกล้ครบกำหนด / เลยกำหนด${kSuffix(f)}</h2>
-  ${soon.length
-    ? soon.map((r) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span>${r.branchName}</span>${dueTag(r, today)}</a>`)
-    : html`<div class="lbl">ไม่มีงานใกล้ครบกำหนด</div>`}`;
+// jobs not yet finished, against their construction target date; never more than 5 unless opened
+export function dueTpl(scoped, f = {}, today, open = false) {
+  const b = dueBoard(scoped, today, { all: open });
+  const counts = [b.overdue ? html`<span class="ov-tag over">เลยกำหนด ${b.overdue}</span>` : '', b.soon ? html`<span class="ov-tag">ใกล้ถึง ${b.soon}</span>` : ''];
+  return html`<div class="ov-due-head"><h2 class="ov-h">กำหนดเสร็จงาน${kSuffix(f)}</h2>${b.total ? html`<span class="ov-due-sum">${counts}</span>` : ''}</div>
+  <p class="ov-due-note">งานที่ยังไม่เสร็จ · ใกล้ถึง คือภายใน 14 วัน</p>
+  ${b.items.length
+    ? b.items.map(({ row: r }) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span class="nm"><b>${r.branchName}</b><small>${[!f.khet && r.khet, r.responsiblePea, `กำหนด ${thaiDate(r.targetDate)}`].filter(Boolean).join(' · ')}</small></span>${dueTag(r, today)}</a>`)
+    : html`<div class="lbl">ไม่มีงานที่เลยหรือใกล้กำหนดเสร็จ</div>`}
+  ${b.total > 5 ? html`<button type="button" class="ov-due-more" data-dueall aria-expanded="${open ? 'true' : 'false'}">${open ? 'ย่อรายการ' : `ดูทั้งหมด (${b.total})`}</button>` : ''}`;
 }
 
 const chev = (d) => raw(`<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
@@ -176,7 +187,7 @@ function withoutCancelled(rows, f) {
 
 // Everything the page shows for a set of filters, as markup per region. The DOM adapter in
 // mount writes a region only when its markup changed, so no caller decides what to redraw.
-export function regions(state, f, prov = null, sum = {}) {
+export function regions(state, f, prov = null, sum = {}) { // sum: { mode, month, dueAll } view state, not in the link
   const today = state.today;
   const yearRows = scopeRows(state.rows, { year: f.year });
   const sumMonth = sum.month || String(today ?? '').slice(0, 7);
@@ -187,7 +198,7 @@ export function regions(state, f, prov = null, sum = {}) {
     maptag: String(mapTagTpl(scoped, f, prov)),
     side: String(sideTpl(scoped, yearRows, f, today)),
     status: String(statusTpl(scoped, f)),
-    due: String(dueTpl(scoped, f, today)),
+    due: String(dueTpl(scoped, f, today, !!sum.dueAll)),
     jobs: String(jobsTpl(scoped, f, today)),
     sum: String(khetSumTpl(khetSummary(yearRows, byMonth ? sumMonth : null),
       { mode: byMonth ? 'month' : 'all', month: sumMonth, months: payMonths(yearRows), khet: f.khet || null, today, year: f.year })),
@@ -226,7 +237,7 @@ export function mount(root, state, route) {
   const today = state.today;
   let cur = overviewFilters(route?.filters);
   let prov = null; // province zoomed into on the map; not part of the link
-  let sumUi = { mode: 'all', month: String(today ?? '').slice(0, 7) }; // summary table view; not part of the link
+  let sumUi = { mode: 'all', month: String(today ?? '').slice(0, 7), dueAll: false }; // summary table and due list view; not part of the link
   let shown = regions(state, cur, prov, sumUi);
   const page = root.querySelector('.ov-page');
   const $ = (id) => root.querySelector(id);
@@ -267,7 +278,8 @@ export function mount(root, state, route) {
   function paint() {
     const next = regions(state, cur, prov, sumUi);
     const focusId = document.activeElement?.id || null;
-    const focusSel = document.activeElement?.dataset?.summode ? `[data-summode="${document.activeElement.dataset.summode}"]` : null;
+    const ds = document.activeElement?.dataset;
+    const focusSel = ds?.summode ? `[data-summode="${ds.summode}"]` : ds && 'dueall' in ds ? '[data-dueall]' : null;
     for (const [k, id] of Object.entries(REGION_ID)) {
       if (next[k] === shown[k]) continue;
       if (k === 'side' && raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -332,6 +344,8 @@ export function mount(root, state, route) {
     }
     const sk = e.target.closest('[data-sumkhet]');
     if (sk && root.contains(sk)) { change({ khet: sk.dataset.sumkhet }); return; }
+    const da = e.target.closest('[data-dueall]');
+    if (da && root.contains(da)) { sumUi = { ...sumUi, dueAll: !sumUi.dueAll }; paint(); return; }
     const sm = e.target.closest('[data-summode]');
     if (sm && root.contains(sm)) { if (sumUi.mode !== sm.dataset.summode) { sumUi = { ...sumUi, mode: sm.dataset.summode }; paint(); } return; }
     if (e.target.closest('#ov-clrk')) change({ khet: cur.khet });
