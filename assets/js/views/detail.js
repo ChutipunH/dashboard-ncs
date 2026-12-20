@@ -59,7 +59,7 @@ export function render(state, route) {
   <button class="btn dt-back" type="button">${BACK}กลับ</button>
   <div class="dt-title"><h2>${row.branchName} <span class="badge st-${g}">${GROUP_LABEL[g]}</span></h2>
     <div class="lbl">${row.branchCode} · ${row.responsiblePea ?? DASH}${row.khet ? ` · ${row.khet}` : ''}</div>${dueTag(row, state.today)}</div>
-  <div class="dt-total"><span class="lbl">มูลค่างาน</span><b>${baht(row.total)}</b></div>
+  <div class="dt-total"><span class="lbl">มูลค่างาน${g === 'cancelled' ? ' · ไม่นับในยอด' : ''}</span>${row.total > 0 ? html`<b>${baht(row.total)}</b>` : html`<b class="off">ยังไม่มียอด</b>`}</div>
 </div>
 <div class="dt-col dt-a">
 <section class="card"><h3 class="ov-h">ไทม์ไลน์</h3>
@@ -70,12 +70,13 @@ export function render(state, route) {
 </section>
 </div>
 <div class="dt-col dt-b">
-<section class="card"><h3 class="ov-h">ตารางเงิน · รวม ${baht(row.total)}</h3>
+<section class="card"><h3 class="ov-h">ตารางเงิน · ${row.total > 0 ? `รวม ${baht(row.total)}` : 'ยังไม่มียอด'}</h3>
   ${shownItems.map((it) => html`<div class="dt-money">
     <div class="dt-mtop"><span>${it.label}</span><b>${baht(it.amount)}</b></div>
-    <div class="dt-mbot">${badge(it)}<span class="lbl">ออกบิล ${dateOr(it.inv)} · ชำระ ${dateOr(it.pay)}</span></div>
+    <div class="dt-mbot">${badge(it)}<span class="lbl">ออกใบแจ้งหนี้ ${dateOr(it.inv)} · ชำระ ${dateOr(it.pay)}</span></div>
   </div>`)}
-  ${noneItems.length ? html`<p class="dt-none">ไม่มียอด: ${noneItems.map((it) => it.label).join(', ')}</p>` : ''}
+  ${!shownItems.length ? html`<p class="dt-none">ยังไม่มียอดเงินในทุกงวด</p>`
+    : noneItems.length ? html`<p class="dt-none">ไม่มียอด: ${noneItems.map((it) => it.label).join(', ')}</p>` : ''}
 </section>
 ${hasCoords ? html`<a class="btn dt-map" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=${row.lat},${row.lng}">เปิดใน Google Maps</a>` : ''}
 </div>

@@ -89,7 +89,8 @@ const ui = (o = {}) => ({ metric: 'count', cmp: 'prev', month: null, khet: null,
 test('growthTpl count mode', () => {
   const s = growthSeries(rows, 'count', '2026-12-19');
   const out = String(growthTpl(s, ui()));
-  for (const t of ['การเติบโตรายเดือน', 'จำนวนงานใหม่', 'ยอดรับชำระ', 'เทียบเดือนก่อน', 'เทียบเดือนแรก',
+  assert.ok(!out.includes('เทียบเดือนแรก') && !out.includes('data-seg="cmp"'), 'one comparison only: the month before');
+  for (const t of ['การเติบโตรายเดือน', 'จำนวนงานใหม่', 'ยอดรับชำระ',
     'งานใหม่ ธ.ค. 2569', 'นับจากวันเริ่มงาน', 'เทียบกับ 1–19 พ.ย. 69', 'สะสมถึง ธ.ค. 2569',
     'เดือนนี้ยังไม่จบ (ข้อมูลถึงวันที่ 19)', 'กฟน.', 'กฟต.', '<svg']) assert.ok(out.includes(t), t);
   assert.match(out, /3 งาน/);

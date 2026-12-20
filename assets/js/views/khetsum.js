@@ -25,13 +25,15 @@ export function khetSumTpl(summary, ui = {}) {
   const month = ui.mode === 'month';
   const opts = [...new Set([ui.month, ...(ui.months ?? [])].filter(Boolean))].sort().reverse();
   const sub = month
-    ? `รับชำระใน ${thaiMonth(ui.month, true)} · นับงานที่มีการชำระในเดือนนี้`
+    ? `รับชำระใน ${thaiMonth(ui.month, true)}`
     : `สะสมตั้งแต่ต้น ถึง ${thaiDate(ui.today)}`;
   // the table always lists every khet, even while the page is narrowed to one
   const scope = ui.khet ? ' · แสดงทุกเขต' : '';
   const cur = month ? 'month' : 'all';
   const seg = (m, label) => html`<button type="button" data-summode="${m}" class="${cur === m ? 'on' : ''}" aria-pressed="${cur === m ? 'true' : 'false'}">${label}</button>`;
-  const head = html`<div class="ov-sum-head"><div><h2 class="ov-h">สรุปรายเขต${ui.year ? ` ปี ${Number(ui.year) + 543}` : ''}</h2><div class="lbl">${sub}${scope}</div></div>
+  // month mode: the count columns hold jobs paid that month, but power status is as of today
+  const note = month ? html`<p class="ov-sumnote">จำนวนงาน = งานที่มีการชำระในเดือนนี้ · จ่ายไฟแล้ว/ระหว่างดำเนินงาน เป็นสถานะ ณ วันนี้</p>` : '';
+  const head = html`<div class="ov-sum-head"><div><h2 class="ov-h">สรุปรายเขต${ui.year ? ` ปี ${Number(ui.year) + 543}` : ''}</h2><div class="lbl">${sub}${scope}</div>${note}</div>
   <div class="g-tools"><div class="seg" role="group" aria-label="ช่วงเวลา">${seg('all', 'สะสมตั้งแต่ต้น')}${seg('month', 'เฉพาะเดือน')}</div>${month
     ? html`<select id="ov-summonth" aria-label="เลือกเดือนที่รับชำระ">${opts.map((m) => html`<option value="${m}"${m === ui.month ? raw(' selected') : ''}>${thaiMonth(m, true)}</option>`)}</select>`
     : ''}</div></div>`;

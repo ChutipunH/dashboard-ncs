@@ -9,7 +9,7 @@ export const GROUP_LABEL = {
 export const GROUPS = ['pending', 'collecting', 'done', 'unknown', 'cancelled'];
 export const NO_KHET = 'ไม่ระบุเขต';
 // Status-group colours for SVG/Leaflet; mirror --c-* in theme.css.
-export const GROUP_COLOR = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7', cancelled: '#8a8fa3' };
+export const GROUP_COLOR = { pending: '#8fa8ff', collecting: '#ffd27a', done: '#5cffd8', unknown: '#8c8c8c', cancelled: '#8a8fa3' };
 
 export function hasRef(row) {
   const r = typeof row?.ref === 'string' ? row.ref.trim() : '';

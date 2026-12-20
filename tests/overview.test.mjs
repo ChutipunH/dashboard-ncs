@@ -18,7 +18,7 @@ test('overview basics', () => {
   assert.match(out, /รับชำระแล้ว/); assert.match(out, /รอชำระ/);
   // unbilled money is not drawn on the revenue card (owner, 2026-12-20); only the note names it
   const rev = out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0].replace(/<p class="ov-revnote">[\s\S]*?<\/p>/, '');
-  assert.doesNotMatch(rev, /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8/);
+  assert.doesNotMatch(rev, /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8|#8fa8ff/);
   assert.match(out, /aria-labelledby="ov-kh-t"/); assert.match(out, /id="ov-kh-t">จำนวนงานแยกตามเขต</); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /กำหนดเสร็จงาน/);
   assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
@@ -51,7 +51,7 @@ test('overview money figures and unknown line', () => {
   for (const f of ['฿749,500', '฿716,750', '฿2,352,500']) assert.ok(out.includes(f), f); // total still includes unbilled
   // unbilled money is never a legend row or an arc, only the note that explains the gap to the total
   assert.match(out, /class="ov-revnote">มูลค่างานทั้งหมดรวมเงินที่ยังไม่ออกใบแจ้งหนี้ ฿886,250<br>นับเฉพาะงานที่มีหนังสืออ้างอิง ไม่รวมงานยกเลิก/);
-  assert.match(out, /ไม่ทราบสถานะ 1 สาขา/);
+  assert.match(out, /ไม่ทราบสถานะ 1 งาน/);
 });
 
 const coll = revenueByMoney(rows);
@@ -172,8 +172,9 @@ test('render: search box outside re-rendered part, keeps q', () => {
   assert.match(out, /<input[^>]*type="search"[^>]*id="ov-q"[^>]*aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."[^>]*placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."/);
   assert.match(out, /id="ov-q"[^>]*value="ตาก"/);
   assert.match(out, /id="ov-jobsbody"/);
-  // the search box sits with the status cards, outside the regions that are rewritten
-  assert.match(out, /<div class="ov-statwrap">\s*<div class="ov-statbox" id="ov-status">[\s\S]*?<\/div>\s*<input[^>]*id="ov-q"/);
+  // the search box comes first, outside the regions that are rewritten, with the job list right under it
+  assert.match(out, /<div class="ov-page">\s*<div class="ov-search[^"]*"[^>]*>[\s\S]*?<input[^>]*id="ov-q"[\s\S]*?<\/div>\s*<section class="card ov-jobs" id="ov-jobs"/);
+  assert.ok(out.indexOf('id="ov-q"') < out.indexOf('id="ov-map"'));
   assert.match(out, /<section class="card ov-jobs" id="ov-jobs"[^>]*>/);
   assert.doesNotMatch(out, /id="ov-jobs"[^>]*hidden/);
   assert.match(String(render(state, route({}))), /id="ov-jobs"[^>]*hidden/);

@@ -90,7 +90,9 @@ test('money split by งวด kind: revenue card, pin card, growth chart', asyn
   assert.deepEqual(layers(g, { ...ui, khet: 'กฟน.2' }).map((l) => l.key), ITEM_KEYS, 'kinds stay split inside a khet');
   assert.equal(layers(g, { ...ui, split: 'region', khet: 'กฟน.2' }).length, 1);
   const out = String(growthTpl(g, ui));
-  assert.match(out, /data-seg="split"[\s\S]*data-v="item" class="on" aria-pressed="true">แยกตามประเภทเงิน/);
-  assert.match(out, /<div class="g-leg">[\s\S]*ค่า Hotline เชื่อมสาย/);
-  assert.doesNotMatch(String(growthTpl(growthSeries(rows, 'count', '2026-12-19'), { ...ui, metric: 'count' })), /data-seg="split"/);
+  // no split switch: the picked month is broken down by ภาค and, for money, by kind, without hovering
+  assert.doesNotMatch(out, /data-seg="split"|data-seg="cmp"/);
+  assert.match(out, /<div class="g-break">[\s\S]*แยกตามภาค ·[\s\S]*แยกตามประเภทเงิน ·[\s\S]*ค่า Hotline เชื่อมสาย/);
+  const cnt = String(growthTpl(growthSeries(rows, 'count', '2026-12-19'), { ...ui, metric: 'count' }));
+  assert.match(cnt, /แยกตามภาค ·/); assert.doesNotMatch(cnt, /แยกตามประเภทเงิน/);
 });

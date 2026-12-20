@@ -1,6 +1,6 @@
 import { html, raw } from '../html.js';
 import { baht, thaiDate } from '../format.js';
-import { buildHash, applyFilters, overviewFilters, nextFilters } from '../filters.js';
+import { buildHash, applyFilters, overviewFilters, nextFilters, nearMatches } from '../filters.js';
 import { GROUP_LABEL, GROUP_COLOR as COLORS, GROUPS, BUCKETS, BUCKET_LABEL, BUCKET_GROUP, rowGroup, isCancelled, revenueByMoney, countByGroup, khetGroups, dueBoard, dueInfo, itemsOf, khetSummary, payMonths, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 import { khetSumTpl } from './khetsum.js';
 import { yearChipsTpl } from './yearchips.js';
@@ -80,8 +80,6 @@ export function paidThisMonth(scoped, today) {
   return n;
 }
 
-const ARROW_UP = raw('<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 10V2.5M2.5 6 6 2.5 9.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
-
 // รับชำระแล้ว split by งวด kind, under its legend row (same colours as the growth chart)
 export function paidByKind(scoped) {
   const s = khetSummary(scoped).sum;
@@ -105,10 +103,10 @@ export function sideTpl(scoped, all, f = {}, today = null) {
   let idx = 0;
   const month = paidThisMonth(scoped, today);
   return html`<section class="card ov-rev ov-hop" style="--d:1">
-  <div class="ov-rev-head"><div class="lbl">${revTitle}</div>
-    <div class="ov-hero" aria-label="${full(money.collected)}"><span class="cur" aria-hidden="true">฿</span><span id="ov-hero" aria-hidden="true">${Math.round(money.collected).toLocaleString('en-US')}</span></div>
-    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} สาขา</div>
-    ${month > 0 ? html`<div class="ov-delta">${ARROW_UP}<b>${full(month)}</b><span>รับชำระเดือนนี้ (${thaiMonth(String(today).slice(0, 7))})</span></div>` : ''}</div>
+  <div class="ov-rev-head"><h2 class="lbl ov-revt">${revTitle}</h2>
+    <div class="ov-hero"><span class="sr-only">${full(money.collected)}</span><span class="cur" aria-hidden="true">฿</span><span id="ov-hero" aria-hidden="true">${Math.round(money.collected).toLocaleString('en-US')}</span></div>
+    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} งาน</div>
+    ${month > 0 ? html`<div class="ov-delta"><b>+${full(month)}</b><span>รับชำระเดือนนี้ (${thaiMonth(String(today).slice(0, 7))})</span></div>` : ''}</div>
   ${gauge(money)}
   <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>${k === 'collected' ? paidByKind(scoped) : ''}`)}</div>
   ${revNote(money)}
@@ -131,8 +129,15 @@ export function statusTpl(scoped, f = {}) {
   return html`<section class="ov-status">
     ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span>${go(g)}`))}
   </section>
-  ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} สาขา${CHEV_R}`) : ''}
+  ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} งาน${CHEV_R}`) : ''}
   ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${counts.cancelled} งาน · ไม่นับในยอด${CHEV_R}`) : ''}`;
+}
+
+// what each status means, from the payment status text in Excel (statusGroup); stays put while the counts redraw
+export function statusDefs() {
+  const d = [['pending', 'รอออกใบแจ้งหนี้ หรือไม่มีรายการเรียกเก็บ'], ['collecting', 'ออกใบแจ้งหนี้แล้ว หรือชำระแล้วบางงวด'], ['done', 'ชำระครบทุกรายการ'],
+    ['unknown', 'สถานะใน Excel ไม่ตรงกับแบบใดข้างบน'], ['cancelled', 'สถานะการดำเนินงานเป็น “ยกเลิก” · ไม่นับในยอดเงิน (รอคืนเงินลูกค้า)']];
+  return html`<details class="ov-defs"><summary>สถานะแต่ละแบบหมายถึงอะไร</summary><dl>${d.map(([g, t]) => html`<div><dt><i style="background:${COLORS[g]}"></i>${g === 'cancelled' ? 'งานยกเลิก' : GROUP_LABEL[g]}</dt><dd>${t}</dd></div>`)}</dl></details>`;
 }
 
 // jobs not yet finished, against their construction target date; never more than 5 unless opened
@@ -147,6 +152,7 @@ export function dueTpl(scoped, f = {}, today, open = false) {
   ${b.total > 5 ? html`<button type="button" class="ov-due-more" data-dueall aria-expanded="${open ? 'true' : 'false'}">${open ? 'ย่อรายการ' : `ดูทั้งหมด (${b.total})`}</button>` : ''}`;
 }
 
+const SEARCH_ICON = raw('<svg class="ov-qi" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.4 10.4 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
 const X_ICON = raw('<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M3 3l6 6M9 3 3 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>');
 const chev = (d) => raw(`<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
 const CHEV_L = chev('M10 3.5 5.5 8l4.5 4.5'), CHEV_R = chev('M6 3.5 10.5 8 6 12.5');
@@ -154,7 +160,9 @@ const CHEV_L = chev('M10 3.5 5.5 8l4.5 4.5'), CHEV_R = chev('M6 3.5 10.5 8 6 12.
 export const hasJobs = (f) => !!(f?.khet || f?.group || String(f?.q ?? '').trim());
 const countJobs = (scoped, f) => applyFilters(withoutCancelled(scoped, f), { group: f.group, q: f.q }).length;
 
-export function jobsTpl(scoped, f = {}, today) {
+const PHONE_JOBS = 10; // a phone shows the first 10 jobs, then a button for the rest
+
+export function jobsTpl(scoped, f = {}, today, all = false) {
   if (!hasJobs(f)) return html``;
   const list = applyFilters(withoutCancelled(scoped, f), { group: f.group, q: f.q })
     .sort((a, b) => ORDER[rowGroup(a)] - ORDER[rowGroup(b)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
@@ -164,16 +172,19 @@ export function jobsTpl(scoped, f = {}, today) {
   // at most 3 rows; the rest slides sideways (4 cards per row first, so a short list stays one row)
   const rowsN = Math.min(3, Math.max(1, Math.ceil(list.length / 4)));
   return html`<div class="ov-jobs-head"><h2 class="ov-h">${title}</h2>
-    ${list.length ? html`<span class="ov-jobs-sum">${f.group === 'cancelled' ? `${GROUP_LABEL.cancelled} ${c.cancelled}` : `${GROUP_LABEL.pending} ${c.pending} · ${GROUP_LABEL.collecting} ${c.collecting} · ${GROUP_LABEL.done} ${c.done}`}</span>` : ''}
+    ${list.length && !f.group ? html`<span class="ov-jobs-sum">${GROUP_LABEL.pending} ${c.pending} · ${GROUP_LABEL.collecting} ${c.collecting} · ${GROUP_LABEL.done} ${c.done}</span>` : ''}
     ${list.length > 4 ? html`<div class="ov-jobs-nav" hidden><button type="button" class="btn" data-jobnav="-1" aria-label="เลื่อนรายการไปทางซ้าย" disabled>${CHEV_L}</button><button type="button" class="btn" data-jobnav="1" aria-label="เลื่อนรายการไปทางขวา">${CHEV_R}</button></div>` : ''}</div>
   ${filterChips(f)}
   ${list.length
-    ? html`<div class="ov-jobs-grid" style="--rows:${rowsN}" tabindex="0" aria-label="รายการงาน เลื่อนซ้ายขวาเพื่อดูเพิ่ม">${list.map((r) => {
+    ? html`<div class="ov-jobs-grid${all ? ' all' : ''}" style="--rows:${rowsN}" tabindex="0" aria-label="รายการงาน">${list.map((r) => {
       const g = rowGroup(r);
+      const amt = g === 'cancelled' ? html`<span class="amt off">ไม่นับในยอด</span>`
+        : r.total > 0 ? html`<span class="amt">${full(r.total)}</span>` : html`<span class="amt off">ยังไม่มียอด</span>`;
       return html`<a class="ov-job" href="${buildHash('detail', {}, r.id)}"><b>${r.branchName}</b><span class="badge st-${g}">${GROUP_LABEL[g]}</span>
-        <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small>${r.total > 0 ? html`<span class="amt">${full(r.total)}</span>` : html`<span class="amt"><small>ยังไม่มียอด</small></span>`}</a>`;
-    })}</div>`
-    : emptyJobs(f)}`;
+        <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small>${amt}</a>`;
+    })}</div>
+    ${list.length > PHONE_JOBS ? html`<button type="button" class="ov-jobs-more" data-jobsall aria-expanded="${all ? 'true' : 'false'}">${all ? 'ย่อรายการ' : `ดูอีก ${list.length - PHONE_JOBS} งาน`}</button>` : ''}`
+    : emptyJobs(f, scoped)}`;
 }
 
 // the filters in force, each with its own way out (khet, status and search live in three places on the page)
@@ -185,11 +196,13 @@ export function filterChips(f = {}) {
 }
 
 // nothing matched: say what was asked and offer the way back
-function emptyJobs(f) {
+function emptyJobs(f, scoped = []) {
   const q = String(f.q ?? '').trim();
+  const near = q ? nearMatches(withoutCancelled(scoped, f), q) : [];
   const what = [q ? ` “${q}”` : 'งาน', f.group && `ในสถานะ${GROUP_LABEL[f.group]}`, f.khet && `ในเขต ${f.khet}`].filter(Boolean).join(' ');
   const b = (k, l) => html`<button type="button" class="btn ov-jobfix" data-clear="${k}">${l}</button>`;
   return html`<div class="ov-jobhint"><p>ไม่พบ${what}${f.year ? ` ของปี ${Number(f.year) + 543}` : ''}</p>
+    ${near.length ? html`<div class="ov-near"><span>ใกล้เคียง:</span>${near.map((r) => html`<a href="${buildHash('detail', {}, r.id)}">${r.branchName}</a>`)}</div>` : ''}
     <div class="ov-jobfixes">${q ? b('q', 'ล้างคำค้น') : ''}${f.group ? b('group', 'ดูทุกสถานะ') : ''}${f.khet ? b('khet', 'ดูทุกเขต') : ''}</div></div>`;
 }
 
@@ -210,7 +223,7 @@ function withoutCancelled(rows, f) {
 
 // Everything the page shows for a set of filters, as markup per region. The DOM adapter in
 // mount writes a region only when its markup changed, so no caller decides what to redraw.
-export function regions(state, f, prov = null, sum = {}) { // sum: { mode, month, dueAll } view state, not in the link
+export function regions(state, f, prov = null, sum = {}) { // sum: { mode, month, dueAll, jobsAll } view state, not in the link
   const today = state.today;
   const yearRows = scopeRows(state.rows, { year: f.year });
   const sumMonth = sum.month || String(today ?? '').slice(0, 7);
@@ -222,7 +235,7 @@ export function regions(state, f, prov = null, sum = {}) { // sum: { mode, month
     side: String(sideTpl(scoped, yearRows, f, today)),
     status: String(statusTpl(scoped, f)),
     due: String(dueTpl(scoped, f, today, !!sum.dueAll)),
-    jobs: String(jobsTpl(scoped, f, today)),
+    jobs: String(jobsTpl(scoped, f, today, !!sum.jobsAll)),
     live: hasJobs(f) ? `พบ ${countJobs(scoped, f)} งาน` : '',
     sum: String(khetSumTpl(khetSummary(yearRows, byMonth ? sumMonth : null),
       { mode: byMonth ? 'month' : 'all', month: sumMonth, months: payMonths(yearRows), khet: f.khet || null, today, year: f.year })),
@@ -233,18 +246,20 @@ export function render(state, route) {
   const f = overviewFilters(route?.filters);
   const r = regions(state, f);
   return html`<div class="ov-page">
-<section class="card ov-mapcard ov-intro"><div class="ov-mapbox"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
+<div class="ov-search ov-hop" style="--d:0" id="ov-search">${SEARCH_ICON}<input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off" enterkeyhint="search"><kbd class="ov-kbd" aria-hidden="true">/</kbd></div>
+<section class="card ov-jobs" id="ov-jobs" aria-label="รายการงาน"${hasJobs(f) ? '' : ' hidden'}><div id="ov-jobsbody">${raw(r.jobs)}</div></section>
+<p class="sr-only" id="ov-jobslive" aria-live="polite" aria-atomic="true">${r.live}</p>
+<section class="card ov-mapcard ov-intro"><div class="ov-mapbox">
   <div id="ov-years">${raw(r.years)}</div>
+  <div class="ov-mapview"><div id="ov-map" role="region" aria-label="แผนที่ประเทศไทย"></div>
   <div class="ov-maptag" id="ov-maptag"${f.khet ? '' : ' hidden'}>${raw(r.maptag)}</div>
-  <div class="ov-hint" id="ov-hint"${f.khet ? ' hidden' : ''}>แตะที่เขตเพื่อซูมและกรองข้อมูล</div></div></section>
+  <div class="ov-hint" id="ov-hint"${f.khet ? ' hidden' : ''}>แตะที่เขตเพื่อซูมและกรองข้อมูล</div></div></div></section>
 <div class="ov-side" id="ov-side">${raw(r.side)}</div>
 <div class="ov-statwrap">
   <div class="ov-statbox" id="ov-status">${raw(r.status)}</div>
-  <input type="search" id="ov-q" class="ov-q ov-hop" style="--d:6" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off">
+  ${statusDefs()}
 </div>
 <section class="card ov-duecard ov-hop" style="--d:7" id="ov-due">${raw(r.due)}</section>
-<section class="card ov-jobs" id="ov-jobs" aria-label="รายการงาน"${hasJobs(f) ? '' : ' hidden'}><div id="ov-jobsbody">${raw(r.jobs)}</div></section>
-<p class="sr-only" id="ov-jobslive" aria-live="polite" aria-atomic="true">${r.live}</p>
 <section class="card ov-sum" id="ov-sum" aria-label="สรุปรายเขต">${raw(r.sum)}</section>
 <section class="card ov-growth" id="ov-growth" aria-label="การเติบโตรายเดือน"></section>
 </div>`;
@@ -274,7 +289,7 @@ export function mount(root, state, route) {
   const today = state.today;
   let cur = overviewFilters(route?.filters);
   let prov = null; // province zoomed into on the map; not part of the link
-  let sumUi = { mode: 'all', month: String(today ?? '').slice(0, 7), dueAll: false }; // summary table and due list view; not part of the link
+  let sumUi = { mode: 'all', month: String(today ?? '').slice(0, 7), dueAll: false, jobsAll: false }; // summary table, due and job list view; not part of the link
   let shown = regions(state, cur, prov, sumUi);
   const page = root.querySelector('.ov-page');
   const $ = (id) => root.querySelector(id);
@@ -315,7 +330,9 @@ export function mount(root, state, route) {
     const qEl = $('#ov-q');
     if (qEl && qEl.value !== (cur.q || '') && document.activeElement !== qEl) qEl.value = cur.q || '';
     if (prev.khet !== cur.khet) prov = null;
+    if (prev.khet !== cur.khet || prev.group !== cur.group || prev.q !== cur.q) sumUi = { ...sumUi, jobsAll: false };
     paint();
+    if (push && hasJobs(cur) && (prev.khet !== cur.khet || prev.group !== cur.group)) revealJobs();
     if (prev.year !== cur.year || prev.group !== cur.group || prev.q !== cur.q) mapInst?.setRows(mapRows(state.rows, cur));
     if (prev.khet !== cur.khet) mapInst?.setKhet(cur.khet || null);
     if (prev.khet !== cur.khet || prev.year !== cur.year) growth?.update();
@@ -327,12 +344,19 @@ export function mount(root, state, route) {
     apply(overviewFilters(next), true);
     const qEl = $('#ov-q'); if (qEl && (k === 'q' || k === 'all')) qEl.value = '';
   };
+  // a khet or status picked lower down opens the list at the top of the page: bring it into view
+  function revealJobs() {
+    const box = $('#ov-jobs'), top = $('#ov-search');
+    if (!box || !top || typeof box.getBoundingClientRect !== 'function') return;
+    const r = box.getBoundingClientRect();
+    if (r.top < 0 || r.top > innerHeight * 0.7) top.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  }
   // write only the regions whose markup changed
   function paint() {
     const next = regions(state, cur, prov, sumUi);
     const focusId = document.activeElement?.id || null;
     const ds = document.activeElement?.dataset;
-    const focusSel = ds?.summode ? `[data-summode="${ds.summode}"]` : ds && 'dueall' in ds ? '[data-dueall]' : null;
+    const focusSel = ds?.summode ? `[data-summode="${ds.summode}"]` : ds && 'dueall' in ds ? '[data-dueall]' : ds && 'jobsall' in ds ? '[data-jobsall]' : null;
     for (const [k, id] of Object.entries(REGION_ID)) {
       if (next[k] === shown[k]) continue;
       if (k === 'side' && raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -353,7 +377,9 @@ export function mount(root, state, route) {
   function syncSum() {
     const sc = root.querySelector('.ov-sum-scroll');
     if (!sc) return;
-    sc.classList.toggle('more', sc.scrollWidth > sc.clientWidth + 2 && sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
+    const over = sc.scrollWidth > sc.clientWidth + 2;
+    sc.classList.toggle('over', over); // the khet column sticks only when the table scrolls
+    sc.classList.toggle('more', over && sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
   }
 
   // the sliding job list: arrows show only when it overflows; the far edge fades while more lies beyond
@@ -413,6 +439,13 @@ export function mount(root, state, route) {
     }
     const da = e.target.closest('[data-dueall]');
     if (da && root.contains(da)) { sumUi = { ...sumUi, dueAll: !sumUi.dueAll }; paint(); return; }
+    const ja = e.target.closest('[data-jobsall]');
+    if (ja && root.contains(ja)) {
+      const closing = sumUi.jobsAll;
+      sumUi = { ...sumUi, jobsAll: !sumUi.jobsAll }; paint();
+      if (closing) $('#ov-jobs')?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+      return;
+    }
     const sm = e.target.closest('[data-summode]');
     if (sm && root.contains(sm)) { if (sumUi.mode !== sm.dataset.summode) { sumUi = { ...sumUi, mode: sm.dataset.summode }; paint(); } return; }
     if (e.target.closest('#ov-clrk')) change({ khet: cur.khet });
@@ -448,7 +481,7 @@ export function mount(root, state, route) {
     try {
       ss?.setItem(RETURN_KEY, JSON.stringify({ key: buildHash('overview', cur), at: Date.now(), y: scrollY,
         x: root.querySelector('.ov-jobs-grid')?.scrollLeft || 0, sx: root.querySelector('.ov-sum-scroll')?.scrollLeft || 0,
-        ui: { mode: sumUi.mode, month: sumUi.month, dueAll: sumUi.dueAll } }));
+        ui: { mode: sumUi.mode, month: sumUi.month, dueAll: sumUi.dueAll, jobsAll: sumUi.jobsAll } }));
     } catch { /* storage full or blocked: Back starts at the top */ }
   };
 

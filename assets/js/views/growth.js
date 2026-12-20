@@ -4,7 +4,7 @@ import { thaiMonth, growthSeries, growthCompare } from '../growth.js';
 import { REGIONS, OTHER, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 
 // ภาค are one teal, light (north) to dark (south): the four saturated hues belong to the money kinds only,
-// so a colour never changes meaning when the split toggles. Ordinal check passes on the dark surface.
+// so a colour never means two things on one card. Ordinal check passes on the dark surface.
 const REGION_COLOR = { 'กฟน.': '#b5f3ea', 'กฟฉ.': '#4fd3c5', 'กฟก.': '#22a59a', 'กฟต.': '#167f7a', [OTHER]: '#9aa3c7' };
 export const REGION_COLORS = [...REGIONS.map(([p]) => p), OTHER].map((k) => [k, REGION_COLOR[k]]);
 const KHET_COLOR = '#82ece4';
@@ -31,7 +31,8 @@ const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const arrow = (v) => (v > 0 ? '▲' : v < 0 ? '▼' : '');
 const pctTxt = (p) => `${p > 0 ? '+' : ''}${p.toFixed(0)}%`;
 
-// the stacked layers of a bar: per งวด kind (money split by kind), one colour for a khet, or per ภาค
+// the stacked layers of a bar: per ภาค, or one colour inside a khet. split 'item' gives the money per งวด
+// kind instead (the month breakdown uses it; the bars always stack by ภาค).
 const byKind = (s, ui) => ui.metric === 'money' && ui.split === 'item' && !!s.byItem;
 export function layers(s, ui) {
   if (byKind(s, ui)) return ITEM_KEYS.map((k) => ({ key: k, label: ITEM_NAME[k], color: ITEM_COLOR[k], v: s.byItem[k] }));
@@ -48,7 +49,7 @@ function barsSvg(s, ui, sel) {
   const W = ui.width, n = s.months.length, bw = (W - PL - PR) / n;
   const T = 18, B = 26, max = nice(Math.max(...s.total));
   const y = (v) => T + (BAR_H - T - B) * (1 - v / max);
-  const ls = layers(s, ui);
+  const ls = layers(s, { ...ui, split: 'region' }); // bars always stack by ภาค
   const grid = [0, max / 2, max].map((t) => html`<line class="grid" x1="${PL}" x2="${W - PR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${PL - 6}" y="${y(t) + 4}" text-anchor="end">${short(t, ui.metric)}</text>`);
   const bars = s.months.map((m, i) => {
     const x = PL + i * bw, w = Math.min(bw * 0.62, 46), cx = x + (bw - w) / 2;
@@ -88,9 +89,7 @@ function head(s, ui, sel) {
   return html`<div class="g-head"><h2>การเติบโตรายเดือน${ui.khet ? ` · ${ui.khet}` : ''}</h2>
     <div class="g-tools">
       <div class="seg" data-seg="metric"><button type="button" data-v="count" class="${on(ui.metric === 'count')}" aria-pressed="${ui.metric === 'count'}">จำนวนงานใหม่</button><button type="button" data-v="money" class="${on(ui.metric === 'money')}" aria-pressed="${ui.metric === 'money'}">ยอดรับชำระ</button></div>
-      ${ui.metric === 'money' ? html`<div class="seg" data-seg="split"><button type="button" data-v="region" class="${on(ui.split !== 'item')}" aria-pressed="${ui.split !== 'item'}">แยกตามภาค</button><button type="button" data-v="item" class="${on(ui.split === 'item')}" aria-pressed="${ui.split === 'item'}">แยกตามประเภทเงิน</button></div>` : ''}
       ${s ? html`<select id="g-month" aria-label="เดือน">${s.months.map((m, i) => html`<option value="${m}"${i === sel ? raw(' selected') : ''}>${thaiMonth(m, true)}</option>`)}</select>` : ''}
-      <div class="seg" data-seg="cmp"><button type="button" data-v="prev" class="${on(ui.cmp === 'prev')}" aria-pressed="${ui.cmp === 'prev'}">เทียบเดือนก่อน</button><button type="button" data-v="first" class="${on(ui.cmp === 'first')}" aria-pressed="${ui.cmp === 'first'}">เทียบเดือนแรก</button></div>
     </div></div>`;
 }
 
@@ -105,7 +104,7 @@ export function growthTpl(series, ui) {
   const sel = selectedIndex(series, ui.month);
   const month = series.months[sel];
   const partial = month === String(ui.today).slice(0, 7);
-  const c = growthCompare(series, sel, ui.cmp, partial);
+  const c = growthCompare(series, sel, ui.cmp || 'prev', partial); // always the month before
   const { metric } = ui;
   const baseMonth = c.baseIndex >= 0 ? thaiMonth(series.months[c.baseIndex]) : '—';
   const cmpName = c.upTo ? `1–${c.upTo} ${baseMonth}` : baseMonth; // a running month is set against the same days
@@ -116,15 +115,21 @@ export function growthTpl(series, ui) {
     <div class="kpi"><span>เทียบกับ ${cmpName}</span><b class="${cls(c.diff)}">${c.diff === null ? '—' : `${arrow(c.diff)} ${fmtD(c.diff, metric)}`}</b><small>${baseNote}</small></div>
     <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${baseMonth}`}</small></div>
   </div>
-  ${legend(series, ui)}
+  ${breakdown(series, ui, sel)}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
     <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
   ${undatedNote(series, ui)}`;
 }
 
-function legend(s, ui) {
-  const ls = layers(s, ui).filter((l) => l.label && (l.key !== OTHER || l.v.some((v) => v > 0)));
-  return ls.length ? html`<div class="g-leg">${ls.map((l) => html`<span><i style="background:${l.color}"></i>${l.label}</span>`)}</div>` : '';
+// the picked month taken apart, readable without hovering: by ภาค (its colours are the bars' key),
+// and for money also by งวด kind
+function breakdown(s, ui, i) {
+  const m = thaiMonth(s.months[i], true);
+  const list = (title, ls) => html`<div class="g-bk"><h3>${title} · ${m}</h3><ul>${ls.map((l) => html`<li><span><i style="background:${l.color}"></i>${l.label}</span><b>${fmtV(l.v[i], ui.metric)}</b></li>`)}</ul></div>`;
+  const regions = ui.khet ? [] : layers(s, { ...ui, split: 'region' }).filter((l) => l.key !== OTHER || l.v[i] > 0);
+  const kinds = ui.metric === 'money' && s.byItem ? layers(s, { ...ui, split: 'item' }) : [];
+  if (!regions.length && !kinds.length) return '';
+  return html`<div class="g-break">${regions.length ? list('แยกตามภาค', regions) : ''}${kinds.length ? list('แยกตามประเภทเงิน', kinds) : ''}</div>`;
 }
 
 function tipHtml(series, ui, kind, i) {
@@ -132,7 +137,7 @@ function tipHtml(series, ui, kind, i) {
   if (kind === 'line') {
     return html`<b>สะสมถึง ${m}</b><div><span>เดือนนี้</span><b>${fmtV(series.total[i], ui.metric)}</b></div><div><span>สะสม</span><b>${fmtV(series.cum[i], ui.metric)}</b></div>`;
   }
-  const ls = layers(series, ui).filter((l) => l.label && l.v[i]);
+  const ls = layers(series, { ...ui, split: 'region' }).filter((l) => l.label && l.v[i]);
   return html`<b>${m}</b>${ls.map((l) => html`<div><span><i style="background:${l.color}"></i>${l.label}</span><b>${short(l.v[i], ui.metric)}</b></div>`)}<div><span>รวม</span><b>${fmtV(series.total[i], ui.metric)}</b></div>`;
 }
 
@@ -160,7 +165,7 @@ export function mountGrowth(el, getRows, today) {
     const b = e.target.closest('.seg button');
     if (b && el.contains(b)) {
       const seg = b.parentElement.dataset.seg;
-      if (seg === 'metric') { ui.metric = b.dataset.v; fresh(); } else if (seg === 'split') { ui.split = b.dataset.v; render(); } else { ui.cmp = b.dataset.v; render(); }
+      if (seg === 'metric') { ui.metric = b.dataset.v; fresh(); }
       return;
     }
     const g = e.target.closest('.bar-g');

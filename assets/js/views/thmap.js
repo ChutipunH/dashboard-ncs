@@ -111,6 +111,9 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer(`${ESRI}Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { attribution: ATTRIBUTION, maxZoom: 16 }).addTo(map);
   L.tileLayer(`${ESRI}Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, opacity: 0.55 }).addTo(map);
+  // the credits stay readable but out of the Tab order (a keyboard user would cross them on every visit)
+  // (layers join the map, and write their credits, once it has a view: hence whenReady)
+  map.whenReady?.(() => { for (const a of map.attributionControl?.getContainer?.()?.querySelectorAll?.('a') ?? []) a.tabIndex = -1; });
 
   const fit = () => {
     map.setMinZoom(0);

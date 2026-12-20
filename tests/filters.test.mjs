@@ -53,7 +53,7 @@ test('applyFilters single dimensions', () => {
 
 test('applyFilters combined (AND)', () => {
   assert.deepEqual(ids(applyFilters(rows, { khet: 'กฟฟ.สวรรคโลก', group: 'done' }, TODAY)), ['B005', 'B006']);
-  assert.deepEqual(ids(applyFilters(rows, { khet: 'กฟฟ.สวรรคโลก', group: 'collecting', q: 'ซ้ำ ก' }, TODAY)), ['B-DUP']);
+  assert.deepEqual(ids(applyFilters(rows, { khet: 'กฟฟ.สวรรคโลก', group: 'collecting', q: 'ซ้ำก' }, TODAY)), ['B-DUP']);
 });
 
 test('jobYear', () => {

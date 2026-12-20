@@ -49,7 +49,7 @@ test('overview shows how many jobs were cancelled and lists them only when asked
   assert.deepEqual(parseHash('#/?group=cancelled').filters, { group: 'cancelled' });
   assert.ok(!mapRows(rows, {}).includes(cx));
   assert.deepEqual(mapRows(rows, { group: 'cancelled' }), [cx]);
-  assert.match(regions(state, {}).side, new RegExp(`· ${rows.length - 1} สาขา`));
+  assert.match(regions(state, {}).side, new RegExp(`· ${rows.length - 1} งาน`));
 });
 
 test('revenue card: no background line; a chip shows money paid this month', () => {
@@ -59,7 +59,7 @@ test('revenue card: no background line; a chip shows money paid this month', () 
   assert.equal(paidThisMonth(rows, null), 0);
   const side = regions(state, {}).side;
   assert.doesNotMatch(side, /ov-spark/);
-  if (want > 0) assert.match(side, /class="ov-delta"><svg[\s\S]*?<b>฿[\d,]+<\/b><span>รับชำระเดือนนี้ \(ธ\.ค\. 69\)<\/span>/);
+  if (want > 0) assert.match(side, /class="ov-delta"><b>\+฿[\d,]+<\/b><span>รับชำระเดือนนี้ \(ธ\.ค\. 69\)<\/span>/);
   else assert.doesNotMatch(side, /ov-delta/);
   assert.equal(paidThisMonth(rows, '1999-01-05'), 0);
 });

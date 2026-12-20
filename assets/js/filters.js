@@ -1,5 +1,6 @@
 // Filter state <-> URL hash, and filtering rows by khet / group / year / search text
-// (search matches branch name, branch code or the responsible PEA office).
+// (search matches branch name, branch code, the responsible PEA office, khet or reference letter;
+// spaces never matter and every word typed must match).
 import { rowGroup, NO_KHET, GROUPS } from './rules.js';
 
 const KEYS = ['khet', 'group', 'q', 'year'];
@@ -57,19 +58,45 @@ export function yearOptions(rows, today) {
 }
 
 export function applyFilters(rows, f = {}) {
-  const q = String(f.q ?? '').trim().toLowerCase();
+  const words = searchWords(f.q);
   return rows.filter((r) => {
     if (f.khet) {
       if (f.khet === NO_KHET ? r.khet != null : r.khet !== f.khet) return false;
     }
     if (f.group && rowGroup(r) !== f.group) return false;
     if (f.year && jobYear(r) !== Number(f.year)) return false;
-    if (q) {
-      const hay = [r.branchName, r.branchCode, r.responsiblePea].map((v) => String(v ?? '').toLowerCase());
-      if (!hay.some((v) => v.includes(q))) return false;
+    if (words.length) {
+      const hay = haystack(r);
+      if (!words.every((w) => hay.includes(w))) return false;
     }
     return true;
   });
+}
+
+// Search: lower case, no spaces, each word typed must appear (in any field). 'ลำลูกกา11' finds
+// 'ลำลูกกา 11' and 'ชุมชน บ้าน' finds 'บ้านชุมชน'.
+const squash = (v) => String(v ?? '').toLowerCase().replace(/\s+/g, '');
+export function searchWords(q) {
+  return String(q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+}
+const FIELDS = ['branchName', 'branchCode', 'responsiblePea', 'khet', 'ref'];
+const haystack = (r) => FIELDS.map((k) => squash(r[k])).join('\u0001');
+
+// nothing matched: the branch names closest to what was typed (shared letter pairs), best first
+const pairs = (s) => { const out = new Set(); for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2)); return out; };
+export function nearMatches(rows, q, n = 3) {
+  const a = pairs(squash(q));
+  if (a.size < 2) return [];
+  return rows
+    .map((r) => {
+      const b = pairs(squash(r.branchName));
+      let common = 0; for (const x of a) if (b.has(x)) common++;
+      return { row: r, score: (2 * common) / (a.size + b.size || 1) };
+    })
+    .filter((m) => m.score >= 0.3)
+    .sort((x, y) => y.score - x.score)
+    .slice(0, n)
+    .map((m) => m.row);
 }
 
 // The overview's filters and the one way they change.

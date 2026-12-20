@@ -6,15 +6,24 @@ import { isStale } from '../data.js';
 
 export const APP_TITLE = 'NCS Dashboard';
 
+// how old the figures are, in words (the flow refreshes them every 15 minutes; past an hour they are stale)
+export function dataAge(generatedAt, now) {
+  const t = Date.parse(generatedAt);
+  if (Number.isNaN(t)) return 'ข้อมูลไม่อัปเดต';
+  const min = Math.max(0, Math.floor((now - t) / 60000));
+  if (!isStale(generatedAt, now)) return min < 1 ? 'ข้อมูลล่าสุด เมื่อสักครู่' : `ข้อมูลล่าสุด ${min} นาทีที่แล้ว`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `ข้อมูลเก่า ${h} ชม.` : `ข้อมูลเก่า ${Math.floor(h / 24)} วัน`;
+}
+
 // ctx: { status: 'loading'|'error'|'ready', generatedAt, now? (ms) }
 export function headerTpl(ctx) {
   const sub = ctx.status === 'ready' && ctx.generatedAt ? `อัปเดต ${thaiDateTime(ctx.generatedAt)}` : '';
   let live = '';
   if (ctx.status === 'error') live = html`<span class="live down" role="status"><i></i>เชื่อมต่อไม่ได้</span>`;
   else if (ctx.status === 'ready') {
-    live = isStale(ctx.generatedAt, ctx.now ?? Date.now())
-      ? html`<span class="live down" role="status"><i></i>ข้อมูลไม่อัปเดต</span>`
-      : html`<span class="live ok" role="status"><i></i>ออนไลน์</span>`;
+    const now = ctx.now ?? Date.now();
+    live = html`<span class="live ${isStale(ctx.generatedAt, now) ? 'down' : 'ok'}" role="status"><i></i>${dataAge(ctx.generatedAt, now)}</span>`;
   }
   return html`<div class="brand"><img src="assets/img/logo-mark.png" alt="" width="62" height="50"><div><h1>${APP_TITLE}</h1><small>${sub}${live}</small></div></div>`;
 }
