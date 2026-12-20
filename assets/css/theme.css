@@ -382,6 +382,14 @@ button.ov-unknown[aria-pressed="true"]{text-decoration:underline;color:#fff}
 .seg button{all:unset;cursor:pointer;font-size:12px;padding:5px 12px;border-radius:999px;color:#c4d6d4}
 .seg button:focus-visible{outline:2px solid var(--accent)}
 .seg button.on{background:var(--accent);color:#04181a;font-weight:600}
+/* one highlight per toggle group that slides to the picked option (pillslide.js); without JS the option itself is lit */
+.seg,.yearbar{position:relative}
+.pill{position:absolute;left:0;top:0;border-radius:999px;background:var(--accent);pointer-events:none;z-index:0;
+  box-shadow:0 4px 14px -6px rgba(130,236,228,.65);
+  transition:transform .45s cubic-bezier(.34,1.32,.5,1),width .45s cubic-bezier(.34,1.32,.5,1),height .3s ease}
+.has-pill>button,.has-pill>a.chip,.has-pill>.lab{position:relative;z-index:1}
+.has-pill>button.on,.has-pill>a.chip.on{background:transparent;transition:color .25s ease .08s}
+@media (prefers-reduced-motion:reduce){.pill{transition:none}}
 .g-tools select{font:inherit;font-size:12px;color:#e9fffc;background:rgba(3,12,16,.6);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
 .g-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px}
 .kpi{padding:10px 12px;border-radius:14px;background:rgba(3,12,16,.35);border:1px solid rgba(130,236,228,.16)}

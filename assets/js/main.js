@@ -4,6 +4,7 @@ import { html } from './html.js';
 import { headerTpl } from './views/header.js';
 import overview from './views/overview.js';
 import detail from './views/detail.js';
+import { installPillSlide } from './views/pillslide.js';
 
 const views = {
   overview,
@@ -64,4 +65,5 @@ $('app').addEventListener('click', (e) => {
 });
 window.addEventListener('hashchange', render);
 setInterval(renderHeader, 60000);
+installPillSlide(document);
 load();
