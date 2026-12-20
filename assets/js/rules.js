@@ -7,6 +7,8 @@ export const GROUP_LABEL = {
 };
 export const GROUPS = ['pending', 'collecting', 'done', 'unknown'];
 export const NO_KHET = 'ไม่ระบุเขต';
+// Status-group colours for SVG/Leaflet; mirror --c-* in theme.css.
+export const GROUP_COLOR = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
 
 export function hasRef(row) {
   const r = typeof row?.ref === 'string' ? row.ref.trim() : '';
@@ -87,7 +89,15 @@ export function byKhet(rows) {
   return [...m.values()].sort((a, b) => b.count - a.count || a.khet.localeCompare(b.khet, 'th'));
 }
 
+// ภาค and เขต (see GLOSSARY.md). Only the 12 known codes belong to a ภาค; a blank or unknown code is อื่น ๆ.
 export const REGIONS = [['กฟน.', 'เหนือ'], ['กฟฉ.', 'ตะวันออกเฉียงเหนือ'], ['กฟก.', 'กลาง'], ['กฟต.', 'ใต้']];
+export const OTHER = 'อื่น ๆ';
+export const KHETS = REGIONS.flatMap(([p]) => [1, 2, 3].map((n) => p + n));
+
+export function regionOf(khet) {
+  if (!KHETS.includes(khet)) return OTHER;
+  return REGIONS.find(([p]) => khet.startsWith(p))[0];
+}
 
 export function khetGroups(rows) {
   const by = new Map(byKhet(rows).map((e) => [e.khet, e]));
@@ -95,15 +105,15 @@ export function khetGroups(rows) {
   const groups = REGIONS.map(([prefix, name]) => ({
     prefix,
     name,
-    cols: [1, 2, 3].map((n) => {
-      const khet = prefix + n;
+    cols: KHETS.filter((k) => regionOf(k) === prefix).map((khet) => {
+      const n = khet.slice(prefix.length);
       known.add(khet);
       const e = by.get(khet) ?? { pending: 0, collecting: 0, done: 0, unknown: 0, count: 0 };
-      return { khet, short: String(n), pending: e.pending, collecting: e.collecting, done: e.done, unknown: e.unknown, count: e.count };
+      return { khet, short: n, pending: e.pending, collecting: e.collecting, done: e.done, unknown: e.unknown, count: e.count };
     }),
   }));
   const others = byKhet(rows).filter((e) => !known.has(e.khet));
-  if (others.length) groups.push({ prefix: 'อื่น ๆ', name: '', cols: others.map((e) => ({ ...e, short: e.khet })) });
+  if (others.length) groups.push({ prefix: OTHER, name: '', cols: others.map((e) => ({ ...e, short: e.khet })) });
   return groups;
 }
 

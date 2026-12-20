@@ -3,15 +3,12 @@
 import { html } from '../html.js';
 import { baht, esc } from '../format.js';
 import { buildHash } from '../filters.js';
-import { GROUP_LABEL, statusGroup } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, statusGroup, byKhet } from '../rules.js';
 
 export const TH_BOUNDS = [[5.5, 97.2], [20.6, 105.8]];
 const MAX_BOUNDS = [[3.5, 94.5], [22.5, 108.5]];
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const ATTRIBUTION = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors · ขอบเขต: geoBoundaries (OSM, ODbL)';
-const NO_KHET = 'ไม่ระบุเขต';
-// Literal colours for Leaflet (mirror --c-* in theme.css).
-const COLORS = { pending: '#ff9ab8', collecting: '#ffd27a', done: '#5cffd8', unknown: '#9aa3c7' };
 
 export function popupHtml(r) {
   const g = statusGroup(r.status);
@@ -127,8 +124,9 @@ export function createThaiMap(el, rows, { rings = null, khets = null, onPopup = 
     }
     if (onKhetClick) {
       map.createPane('khetHit').style.zIndex = 390;
+      const counts = new Map(byKhet(rows).map((e) => [e.khet, e.count]));
       for (const k of khets.khets) {
-        const n = rows.filter((r) => r.khet === k.code).length;
+        const n = counts.get(k.code) ?? 0;
         const p = L.polygon(k.rings, { pane: 'khetHit', stroke: false, fillColor: '#82ece4', fillOpacity: 0, className: 'kh-hit' }).addTo(map);
         p.bindTooltip(khetTipHtml(k.code, n), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
         p.on('mouseover', () => { if (selected !== k.code) p.setStyle({ fillOpacity: 0.07 }); });

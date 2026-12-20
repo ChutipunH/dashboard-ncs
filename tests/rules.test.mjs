@@ -132,3 +132,26 @@ test('hasRef', () => {
   assert.equal(hasRef({ ref: 'E-Mail ครั้งที่3' }), true);
   for (const ref of ['รอหนังสือ', ' รอหนังสือ ', '', '  ', null, undefined]) assert.equal(hasRef({ ref }), false, String(ref));
 });
+
+test('khet taxonomy: one rule for ภาค, อื่น ๆ and ไม่ระบุเขต everywhere', async () => {
+  const { regionOf, KHETS, OTHER } = await import('../assets/js/rules.js');
+  const { growthSeries } = await import('../assets/js/growth.js');
+  assert.equal(KHETS.length, 12);
+  assert.equal(regionOf('กฟน.1'), 'กฟน.'); assert.equal(regionOf('กฟต.3'), 'กฟต.');
+  for (const k of ['กฟน.4', 'กฟต 2', 'กฟฉ.10', '', null, undefined]) assert.equal(regionOf(k), OTHER, String(k));
+
+  const mk = (khet) => ({ khet, status: 'รอออกใบแจ้งหนี้', startDate: '2026-11-01' });
+  const rs = ['กฟน.1', 'กฟน.1', 'กฟต.3', 'กฟน.4', 'กฟต 2', null].map(mk);
+  const g = khetGroups(rs);
+  const col = (k) => g.flatMap((x) => x.cols).find((c) => c.khet === k);
+  assert.equal(col('กฟน.1').count, 2);
+  assert.equal(col('กฟต.3').count, 1);
+  const others = g.find((x) => x.prefix === OTHER).cols.map((c) => c.khet).sort();
+  assert.deepEqual(others, ['กฟต 2', 'กฟน.4', 'ไม่ระบุเขต'].sort());
+
+  // the growth chart files the same rows the same way: 3 of them land in อื่น ๆ
+  const s = growthSeries(rs, 'count', '2026-11-20');
+  assert.deepEqual(s.byRegion['กฟน.'], [2]);
+  assert.deepEqual(s.byRegion['กฟต.'], [1]);
+  assert.deepEqual(s.byRegion[OTHER], [3]);
+});

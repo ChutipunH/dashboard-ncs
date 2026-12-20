@@ -1,8 +1,10 @@
 import { html, raw } from '../html.js';
 import { esc, baht } from '../format.js';
 import { thaiMonth, growthSeries, growthCompare } from '../growth.js';
+import { REGIONS, OTHER } from '../rules.js';
 
-export const REGION_COLORS = [['กฟน.', '#3f9cff'], ['กฟฉ.', '#f0702a'], ['กฟก.', '#9e87f8'], ['กฟต.', '#1dbe3c'], ['อื่น ๆ', '#9aa3c7']];
+const REGION_COLOR = { 'กฟน.': '#3f9cff', 'กฟฉ.': '#f0702a', 'กฟก.': '#9e87f8', 'กฟต.': '#1dbe3c', [OTHER]: '#9aa3c7' };
+export const REGION_COLORS = [...REGIONS.map(([p]) => p), OTHER].map((k) => [k, REGION_COLOR[k]]);
 const KHET_COLOR = '#82ece4';
 const BAR_H = 220, LINE_H = 160, PL = 46, PR = 8;
 
@@ -96,7 +98,7 @@ export function growthTpl(series, ui) {
     <div class="kpi"><span>เทียบกับ ${cmpName}</span><b class="${cls(c.diff)}">${c.diff === null ? '—' : `${arrow(c.diff)} ${fmtD(c.diff, metric)}`}</b><small>${baseNote}</small></div>
     <div class="kpi"><span>สะสมถึง ${thaiMonth(month, true)}</span><b>${fmtV(c.cum, metric)}</b><small>${c.cumPct === null ? '' : `${c.cumPct >= 0 ? 'โตขึ้น' : 'ลดลง'} ${Math.abs(c.cumPct).toFixed(0)}% จากสะสมถึง ${cmpName}`}</small></div>
   </div>
-  ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.filter(([k]) => k !== 'อื่น ๆ' || series.byRegion[k].some((v) => v > 0)).map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
+  ${ui.khet ? '' : html`<div class="g-leg">${REGION_COLORS.filter(([k]) => k !== OTHER || series.byRegion[k].some((v) => v > 0)).map(([k, col]) => html`<span><i style="background:${col}"></i>${k}</span>`)}</div>`}
   <div class="chart"><div class="ttl">${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'} (แท่ง)</div><div id="g-bar">${barsSvg(series, ui, sel)}</div>
     <div class="ttl">ยอดสะสม (เส้น)</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
   ${metric === 'money' && series.undated?.count > 0 ? html`<p class="g-note">มี ${series.undated.count} งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ (${baht(Math.round(series.undated.amount))}) จึงยังไม่อยู่ในกราฟ</p>` : ''}`;

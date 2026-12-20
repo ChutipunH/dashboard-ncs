@@ -1,7 +1,6 @@
-import { itemsOf } from './rules.js';
+import { itemsOf, regionOf, REGIONS, OTHER } from './rules.js';
 
-const REGION_KEYS = ['กฟน.', 'กฟฉ.', 'กฟก.', 'กฟต.'];
-const OTHER = 'อื่น ๆ';
+const REGION_KEYS = REGIONS.map(([p]) => p);
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 const ymOf = (d) => (d ? String(d).slice(0, 7) : null);
@@ -26,8 +25,7 @@ export function growthSeries(rows, metric, today) {
   const pts = [];
   const undated = { count: 0, amount: 0 }; // ชำระแล้ว but no pay date: counted in totals, cannot be placed on a month
   for (const r of rows) {
-    const p4 = String(r.khet ?? '').slice(0, 4);
-    const reg = REGION_KEYS.includes(p4) ? p4 : OTHER;
+    const reg = regionOf(r.khet);
     if (metric === 'count') {
       const ym = ymOf(r.startDate);
       if (ym) pts.push([ym, reg, 1]);
