@@ -56,16 +56,15 @@ test('map: clicking a khet area calls back with its code', async () => {
   assert.deepEqual(got, ['กฟต.2']);
 });
 
-test('map: hover tips count jobs per khet', async () => {
+test('map: hover tips over the country name the khet only', async () => {
   const L = fakeLeaflet(); const g = deferredGeo();
   mountThaiMap(el(), { rows: ROWS, L, loadGeo: g.load, onKhetClick() {} });
   g.resolve(); await tick();
   const tips = L.maps[0].of('polygon').filter((p) => p.opts.className === 'kh-hit').map((p) => p.tooltip);
-  assert.match(tips[0], /กฟน\.1<\/b> · งาน 2/);
-  assert.match(tips[1], /กฟต\.2<\/b> · งาน 1/);
+  assert.deepEqual(tips, ['<b>กฟน.1</b>', '<b>กฟต.2</b>']);
 });
 
-test('map: setRows swaps pins and counts without moving the view', async () => {
+test('map: setRows swaps pins without moving the view', async () => {
   const L = fakeLeaflet(); const g = deferredGeo();
   const h = mountThaiMap(el(), { rows: ROWS, khet: 'กฟน.1', L, loadGeo: g.load, onKhetClick() {} });
   g.resolve(); await tick();
@@ -74,7 +73,8 @@ test('map: setRows swaps pins and counts without moving the view', async () => {
   assert.equal(m.of('circleMarker').length, 2);
   assert.deepEqual(lit(m), [[18.1, 99.1]]); // still filtered to กฟน.1
   assert.equal(m.flights.length, flights);
-  assert.match(m.of('polygon').find((p) => p.opts.className === 'kh-hit').tooltip, /งาน 1/);
+  assert.equal(m.of('circleMarker')[0].el.style.pointerEvents, '', 'new pins inside the picked khet answer the pointer');
+  assert.equal(m.of('circleMarker')[1].el.style.pointerEvents, 'none');
 });
 
 test('map: destroy before the geo files arrive never creates a map', async () => {
@@ -160,4 +160,26 @@ test('map: inside the selected khet, a click that misses every province does not
   assert.deepEqual(got, []);
   khetHit('กฟต.2').fire('click'); // another khet still switches
   assert.deepEqual(got, ['กฟต.2']);
+});
+
+test('map: over the whole country pins stay quiet (khet name only); inside a khet its pins open their cards', async () => {
+  const orig = globalThis.matchMedia;
+  globalThis.matchMedia = (q) => ({ matches: q.includes('hover: hover') });
+  try {
+    const L = fakeLeaflet(); const g = deferredGeo();
+    const h = mountThaiMap(el(), { rows: ROWS, L, loadGeo: g.load, onKhetClick() {} });
+    g.resolve(); await tick();
+    const m = L.maps[0];
+    const [a, , c] = m.of('circleMarker');
+    assert.equal(a.el.style.pointerEvents, 'none', 'country view: the pointer goes through to the khet');
+    a.fire('mouseover');
+    assert.equal(a.pop.open, false);
+    h.setKhet('กฟน.1');
+    assert.equal(a.el.style.pointerEvents, '');
+    a.fire('mouseover');
+    assert.equal(a.pop.open, true);
+    assert.equal(c.el.style.pointerEvents, 'none', 'pins of other khets stay quiet');
+    h.setKhet(null);
+    assert.equal(a.el.style.pointerEvents, 'none');
+  } finally { globalThis.matchMedia = orig; }
 });

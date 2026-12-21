@@ -3,7 +3,7 @@
 import { html } from '../html.js';
 import { baht, esc } from '../format.js';
 import { buildHash } from '../filters.js';
-import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, rowGroup, byKhet, itemsOf, ITEM_NAME } from '../rules.js';
+import { GROUP_LABEL, GROUP_COLOR as COLORS, NO_KHET, rowGroup, itemsOf, ITEM_NAME } from '../rules.js';
 
 export const TH_BOUNDS = [[5.5, 97.2], [20.6, 105.8]];
 const MAX_BOUNDS = [[3.5, 94.5], [22.5, 108.5]];
@@ -49,8 +49,16 @@ export async function loadKhets() {
   return khetsData;
 }
 
-export function khetTipHtml(code, n) {
-  return String(html`<b>${code}</b> · งาน ${n}<br><span class="kh-tip-sub">กดเพื่อดูเฉพาะเขตนี้</span>`);
+// over the whole country only the khet's name shows, so nothing covers the map
+export function khetTipHtml(code) {
+  return String(html`<b>${code}</b>`);
+}
+
+// job cards open from the pins only once the map is on one khet (picked, or zoomed in a level past the
+// country view); over the whole country the pins let the pointer through to the khet underneath.
+// A map without khets to pick keeps its pins live.
+export function pinsLive({ khetPick, khet, zoom, homeZoom }) {
+  return !khetPick || !!khet || showProvLabels(zoom, homeZoom);
 }
 
 export function provTipHtml(name) {
@@ -158,7 +166,7 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
       map.createPane('provHit').style.zIndex = 395;
       for (const k of khets.khets) {
         const p = L.polygon(k.rings, { pane: 'khetHit', stroke: false, fillColor: '#82ece4', fillOpacity: 0, className: 'kh-hit' }).addTo(map);
-        p.bindTooltip(khetTipHtml(k.code, 0), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
+        p.bindTooltip(khetTipHtml(k.code), { sticky: true, direction: 'top', className: 'kh-tip', opacity: 1 });
         p.on('mouseover', () => { if (selected !== k.code) p.setStyle({ fillOpacity: 0.07 }); });
         p.on('mouseout', () => p.setStyle({ fillOpacity: 0 }));
         // inside the selected khet clicks belong to its provinces; a thin gap between their outlines must not clear the khet
@@ -200,6 +208,14 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
 
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   let markers = [];
+  let curKhet = null;
+  // pins answer the pointer only where pinsLive says so, and only inside the picked khet
+  function updatePins() {
+    const live = pinsLive({ khetPick: !!onKhetClick, khet: curKhet, zoom: map.getZoom(), homeZoom: home?.zoom ?? map.getZoom() });
+    for (const { m, khet: k } of markers) m.getElement().style.pointerEvents = live && (!curKhet || k === curKhet) ? '' : 'none';
+    if (!live) map.closePopup?.();
+  }
+  map.on('zoomend', updatePins);
   function drawRows(rs) {
     for (const { m } of markers) m.remove();
     markers = [];
@@ -212,6 +228,7 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
       if (canHover) {
         // pointing at a pin shows its card; it stays open so the pointer can move onto it and click through
         m.on('mouseover', () => {
+          if (m.getElement().style.pointerEvents === 'none') return;
           const pop = m.getPopup();
           if (pop.isOpen?.()) return;
           pop.options.autoPan = false; // no map jump under a passing pointer
@@ -222,8 +239,7 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
       m.getElement().style.color = color;
       markers.push({ m, khet: r.khet ?? NO_KHET });
     }
-    const counts = new Map(byKhet(rs).map((e) => [e.khet, e.count]));
-    for (const { code, p } of hits) p.setTooltipContent(khetTipHtml(code, counts.get(code) ?? 0));
+    updatePins();
   }
   // dim the pins outside the khet; returns the positions of the ones left lit
   function dimRows(khet) {
@@ -265,7 +281,6 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
   // provinces of the selected khet become clickable: click zooms in, clicking it again zooms back out
   let provHits = [];
   let provSel = null;
-  let curKhet = null;
   function setProvinces(khet) {
     for (const { p } of provHits) p.remove();
     provHits = [];
@@ -309,10 +324,11 @@ function drawMap(L, el, rows, { rings = null, khets = null, onKhetClick = null, 
     highlightKhet(khet);
     setProvinces(curKhet);
     const sel = dimRows(khet);
+    updatePins();
     if (khet && (sel.length || khetLayers.some((k) => k.code === khet))) {
       flyToKhet(khet);
     } else {
-      map.once('moveend', snap);
+      map.once('moveend', () => { snap(); updatePins(); });
       map.flyToBounds(TH_BOUNDS, { padding: [4, 4], duration: 0.9 });
     }
   }

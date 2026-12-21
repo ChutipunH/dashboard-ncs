@@ -39,8 +39,7 @@ test('theme.css: .kh-lbl.dim beats Leaflet inline tooltip opacity', () => {
   assert.match(css, /\.kh-lbl\.dim\s*\{[^}]*opacity:\s*\.35\s*!important/);
 });
 
-test('khetTipHtml escapes and shows count', () => {
-  const t = khetTipHtml('กฟต.2', 7);
-  assert.match(t, /กฟต\.2/); assert.match(t, /งาน/); assert.match(t, /7/); assert.match(t, /กดเพื่อดูเฉพาะเขตนี้/);
+test('khetTipHtml: just the khet name, escaped', () => {
+  assert.equal(khetTipHtml('กฟต.2'), '<b>กฟต.2</b>');
   assert.ok(!khetTipHtml('<img src=x>', 1).includes('<img'));
 });
