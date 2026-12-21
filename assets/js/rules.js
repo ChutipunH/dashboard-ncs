@@ -230,6 +230,8 @@ export const STAGE_STEP = { invoice: 1, pay: 2, power: 3, powered: 4, unknown: 0
 export const isPowered = (row) => row?.powerOn === 'จ่ายไฟแล้ว' || /^\d{4}-\d{2}-\d{2}$/.test(String(row?.powerOn ?? ''));
 const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const since = (from, today) => (isDay(from) && isDay(today) ? Math.round(dayNum(today) - dayNum(from)) : null);
+// days from today to a date (negative once it has passed); null when either is missing
+export const daysTo = (date, today) => (isDay(date) && isDay(today) ? Math.round(dayNum(date) - dayNum(today)) : null);
 const byElapsed = (days, lim) => (days === null ? null : days > lim.late ? 'late' : days > lim.warn ? 'warn' : 'ok');
 
 // { step, label, from, days, left, level, extra }: days = days spent in this step (null when its start
@@ -259,7 +261,7 @@ export function jobStage(row, today) {
   if (isPowered(row)) return make('powered', null, { level: 'done' });
   const pays = items.filter((it) => isDay(it.pay)).map((it) => it.pay).sort();
   const s = make('power', pays.at(-1) ?? null);
-  const left = isDay(row.targetDate) && isDay(today) ? Math.round(dayNum(row.targetDate) - dayNum(today)) : null;
+  const left = daysTo(row.targetDate, today);
   return { ...s, left, level: left === null ? null : left < 0 ? 'late' : left <= STAGE_LIMITS.power.warn ? 'warn' : 'ok' };
 }
 
