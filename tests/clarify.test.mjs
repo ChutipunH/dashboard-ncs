@@ -1,6 +1,7 @@
 // Figures that say what they count: due list, revenue note, same-days month comparison.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plain } from './plain.mjs';
 import { dueBoard } from '../assets/js/rules.js';
 import { dueTpl, revNote } from '../assets/js/views/overview.js';
 import { growthSeries, growthCompare } from '../assets/js/growth.js';
@@ -33,7 +34,7 @@ test('dueBoard fills free places from either kind', () => {
 
 test('dueTpl names the date it counts, the counts, and each job place and date', () => {
   const rows = [over(1), over(2), over(3), over(4), over(5), over(6), soon(3)];
-  const out = String(dueTpl(rows, {}, T));
+  const out = plain(dueTpl(rows, {}, T));
   assert.match(out, /<h2 class="ov-h">กำหนดเสร็จงาน<\/h2>/);
   assert.match(out, /เลยกำหนด 6<\/span><span class="ov-tag">ใกล้ถึง 1/);
   assert.match(out, /งานที่ยังไม่เสร็จ · ใกล้ถึง คือภายใน 14 วัน/);

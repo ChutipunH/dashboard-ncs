@@ -7,6 +7,7 @@ import { yearChipsTpl } from './yearchips.js';
 import { mountGrowth } from './growth.js';
 import { thaiMonth } from '../growth.js';
 import { mountThaiMap } from './thmap.js';
+import { tick, readTicks, runTicks } from './ticker.js';
 
 // the revenue card shows what is paid and what is billed; unbilled money is left out on purpose (owner, 2026-12-20)
 const MONEY = BUCKETS.filter((b) => b !== 'unbilled').map((b) => [b, BUCKET_LABEL[b], COLORS[BUCKET_GROUP[b]]]);
@@ -29,7 +30,7 @@ function gauge(money) {
     return arc;
   });
   return html`<div class="ov-gauge"><svg viewBox="0 0 128 128" aria-hidden="true"><circle r="${R}" cx="64" cy="64" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>${arcs}</svg>
-    <div class="ov-gc"><div><b>${pct}%</b><span>ของมูลค่างาน</span></div></div></div>`;
+    <div class="ov-gc"><div><b>${tick('rev.pct', pct, 'pct')}</b><span>ของมูลค่างาน</span></div></div></div>`;
 }
 
 function dueTag(row, today) {
@@ -51,7 +52,7 @@ function column(c, max, idx, total, sel, base) {
   const label = `${c.khet}: ${GROUP_LABEL.pending} ${c.pending}, ${GROUP_LABEL.collecting} ${c.collecting}, ${GROUP_LABEL.done} ${c.done}${c.unknown ? `, ${GROUP_LABEL.unknown} ${c.unknown}` : ''}, รวม ${c.count}${pc ? ` (${pc} ของงานทั้งหมด)` : ''}`;
   const side = idx < 2 ? 'tl' : idx >= total - 2 ? 'tr' : '';
   return html`<button type="button" class="ov-col ${side}${sel === c.khet ? ' sel' : sel ? ' dim' : ''}" data-khet="${c.khet}" aria-label="${label}"${sel === c.khet ? raw(' aria-pressed="true"') : ''}${c.count ? '' : ' disabled'}>
-    <span class="v ${c.count ? '' : 'zero'}">${c.count}${pc ? html`<small class="pc">${pc}</small>` : ''}</span>
+    <span class="v ${c.count ? '' : 'zero'}">${tick(`col.${c.khet}`, c.count)}${pc ? html`<small class="pc">${pc}</small>` : ''}</span>
     ${c.count ? html`<span class="stack" style="--i:${idx};--p:${(c.count / max).toFixed(4)}">${parts.map((g) => html`<span class="s" style="flex:${c[g]};background:${COLORS[g]}"></span>`)}</span>` : ''}
     <span class="ov-tip" aria-hidden="true"><b>${c.khet}</b>${parts.map((g) => html`<span class="r"><span><i style="background:${COLORS[g]}"></i>${GROUP_LABEL[g]}</span><b>${c[g]}</b></span>`)}<span class="r"><span>รวม</span><b>${c.count}</b></span>${pc ? html`<span class="r"><span>สัดส่วนของงานทั้งหมด</span><b>${pc}</b></span>` : ''}</span>
   </button>`;
@@ -83,7 +84,7 @@ export function paidThisMonth(scoped, today) {
 // รับชำระแล้ว split by งวด kind, under its legend row (same colours as the growth chart)
 export function paidByKind(scoped) {
   const s = khetSummary(scoped).sum;
-  return html`<div class="ov-legsub" aria-label="รับชำระแล้วแยกตามประเภท">${ITEM_KEYS.map((k) => html`<div><span><i style="background:${ITEM_COLOR[k]}"></i>${ITEM_NAME[k]}</span><b>${full(s[k])}</b></div>`)}</div>`;
+  return html`<div class="ov-legsub" aria-label="รับชำระแล้วแยกตามประเภท">${ITEM_KEYS.map((k) => html`<div><span><i style="background:${ITEM_COLOR[k]}"></i>${ITEM_NAME[k]}</span><b>${tick(`kind.${k}`, Math.round(s[k]), 'baht')}</b></div>`)}</div>`;
 }
 
 // what the figures count, and why paid + awaiting falls short of the total (unbilled money is not drawn)
@@ -104,11 +105,11 @@ export function sideTpl(scoped, all, f = {}, today = null) {
   const month = paidThisMonth(scoped, today);
   return html`<section class="card ov-rev ov-hop" style="--d:1">
   <div class="ov-rev-head"><h2 class="lbl ov-revt">${revTitle}</h2>
-    <div class="ov-hero"><span class="sr-only">${full(money.collected)}</span><span class="cur" aria-hidden="true">฿</span><span id="ov-hero" aria-hidden="true">${Math.round(money.collected).toLocaleString('en-US')}</span></div>
-    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${full(money.total)}</b> · ${active} งาน</div>
-    ${month > 0 ? html`<div class="ov-delta"><b>+${full(month)}</b><span>รับชำระเดือนนี้ (${thaiMonth(String(today).slice(0, 7))})</span></div>` : ''}</div>
+    <div class="ov-hero"><span class="sr-only">${full(money.collected)}</span><span class="cur" aria-hidden="true">฿</span><span id="ov-hero" aria-hidden="true" data-tick="rev.hero" data-v="${Math.round(money.collected)}" data-f="int">${Math.round(money.collected).toLocaleString('en-US')}</span></div>
+    <div class="ov-sub">จากมูลค่างานทั้งหมด <b>${tick('rev.total', Math.round(money.total), 'baht')}</b> · ${tick('rev.jobs', active)} งาน</div>
+    ${month > 0 ? html`<div class="ov-delta"><b>+${tick('rev.month', Math.round(month), 'baht')}</b><span>รับชำระเดือนนี้ (${thaiMonth(String(today).slice(0, 7))})</span></div>` : ''}</div>
   ${gauge(money)}
-  <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${full(money[k])}</b></div>${k === 'collected' ? paidByKind(scoped) : ''}`)}</div>
+  <div class="ov-legend">${MONEY.map(([k, label, c]) => html`<div><span><i style="background:${c}"></i>${label}</span><b>${tick(`rev.${k}`, Math.round(money[k]), 'baht')}</b></div>${k === 'collected' ? paidByKind(scoped) : ''}`)}</div>
   ${revNote(money)}
 </section>
 <section class="card ov-khetcard ov-hop" style="--d:2" aria-labelledby="ov-kh-t">
@@ -127,10 +128,10 @@ export function statusTpl(scoped, f = {}) {
   // a status card opens its job list; picked again it closes it
   const go = (g) => html`<i class="go" aria-hidden="true">${f.group === g ? X_ICON : CHEV_R}</i>`;
   return html`<section class="ov-status">
-    ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${counts[g]}</b><span>${GROUP_LABEL[g]}</span>${go(g)}`))}
+    ${['pending', 'collecting', 'done'].map((g, j) => btn(g, 'card ov-stat ov-hop', `--d:${3 + j}`, html`<b style="color:${COLORS[g]}">${tick(`st.${g}`, counts[g])}</b><span>${GROUP_LABEL[g]}</span>${go(g)}`))}
   </section>
-  ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${counts.unknown} งาน${CHEV_R}`) : ''}
-  ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${counts.cancelled} งาน · ไม่นับในยอด${CHEV_R}`) : ''}`;
+  ${counts.unknown > 0 || f.group === 'unknown' ? btn('unknown', 'ov-unknown', '', html`ไม่ทราบสถานะ ${tick('st.unknown', counts.unknown)} งาน${CHEV_R}`) : ''}
+  ${counts.cancelled > 0 || f.group === 'cancelled' ? btn('cancelled', 'ov-unknown ov-cancelled', '', html`งานยกเลิก ${tick('st.cancelled', counts.cancelled)} งาน · ไม่นับในยอด${CHEV_R}`) : ''}`;
 }
 
 // what each status means, from the payment status text in Excel (statusGroup); stays put while the counts redraw
@@ -143,7 +144,7 @@ export function statusDefs() {
 // jobs not yet finished, against their construction target date; never more than 5 unless opened
 export function dueTpl(scoped, f = {}, today, open = false) {
   const b = dueBoard(scoped, today, { all: open });
-  const counts = [b.overdue ? html`<span class="ov-tag over">เลยกำหนด ${b.overdue}</span>` : '', b.soon ? html`<span class="ov-tag">ใกล้ถึง ${b.soon}</span>` : ''];
+  const counts = [b.overdue ? html`<span class="ov-tag over">เลยกำหนด ${tick('due.over', b.overdue)}</span>` : '', b.soon ? html`<span class="ov-tag">ใกล้ถึง ${tick('due.soon', b.soon)}</span>` : ''];
   return html`<div class="ov-due-head"><h2 class="ov-h">กำหนดเสร็จงาน${kSuffix(f)}</h2>${b.total ? html`<span class="ov-due-sum">${counts}</span>` : ''}</div>
   <p class="ov-due-note">งานที่ยังไม่เสร็จ · ใกล้ถึง คือภายใน 14 วัน</p>
   ${b.items.length
@@ -282,6 +283,7 @@ function takeReturn(key) {
   return snap && snap.key === key && Date.now() - snap.at < 30 * 60e3 ? snap : null;
 }
 let raf = 0;
+let stopTicks = () => {}; // the figures running after the last filter change
 let growth = null;
 let io = null;
 
@@ -314,7 +316,9 @@ export function mount(root, state, route) {
     hero.textContent = '0';
     const step = (now) => {
       const p = Math.min(Math.max((now - t0 - 300) / 1400, 0), 1);
-      hero.textContent = Math.round(target * (1 - (1 - p) ** 4)).toLocaleString('en-US');
+      const v = Math.round(target * (1 - (1 - p) ** 4));
+      hero.textContent = v.toLocaleString('en-US');
+      if (p < 1) hero.dataset.now = String(v); else delete hero.dataset.now;
       raf = p < 1 ? requestAnimationFrame(step) : 0;
     };
     raf = requestAnimationFrame(step);
@@ -361,11 +365,15 @@ export function mount(root, state, route) {
     const focusId = document.activeElement?.id || null;
     const ds = document.activeElement?.dataset;
     const focusSel = ds?.summode ? `[data-summode="${ds.summode}"]` : ds && 'dueall' in ds ? '[data-dueall]' : ds && 'jobsall' in ds ? '[data-jobsall]' : null;
-    for (const [k, id] of Object.entries(REGION_ID)) {
-      if (next[k] === shown[k]) continue;
+    // figures run from what is on screen now (a figure still running starts from where it is)
+    const changed = Object.entries(REGION_ID).filter(([k]) => next[k] !== shown[k]).map(([k, id]) => [k, $(id)]).filter(([, el]) => el);
+    const from = new Map(changed.flatMap(([, el]) => [...readTicks(el)]));
+    stopTicks(); stopTicks = () => {};
+    for (const [k, el] of changed) {
       if (k === 'side' && raf) { cancelAnimationFrame(raf); raf = 0; }
-      const el = $(id); if (el) el.innerHTML = next[k];
+      el.innerHTML = next[k];
     }
+    if (!reduced) stopTicks = runTicks(changed.map(([, el]) => el), from);
     // a control inside a rewritten region keeps the keyboard focus
     const back = (focusSel && root.querySelector(focusSel)) || (focusId && document.activeElement === document.body && $(`#${focusId}`));
     if (back && document.activeElement !== back) back.focus();
@@ -518,6 +526,7 @@ export function unmount() {
   io?.disconnect(); io = null;
   growth?.destroy(); growth = null;
   if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  stopTicks(); stopTicks = () => {};
   if (mapInst) { mapInst.destroy(); mapInst = null; }
 }
 

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plain } from './plain.mjs';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { rowGroup, isCancelled, revenueByMoney, countByGroup, byKhet, upcoming } from '../assets/js/rules.js';
@@ -38,7 +39,7 @@ test('cancelled money is left out of totals, khet bars, due list and growth', ()
 
 test('overview shows how many jobs were cancelled and lists them only when asked', () => {
   const r = regions(state, {});
-  assert.match(r.status, /data-group="cancelled"[^>]*>งานยกเลิก 1 งาน · ไม่นับในยอด</);
+  assert.match(plain(r.status), /data-group="cancelled"[^>]*>งานยกเลิก 1 งาน · ไม่นับในยอด</);
   assert.doesNotMatch(regions(state, { khet: 'กฟฟ.ตาก' }).status, /งานยกเลิก/);
   const all = regions(state, { khet: cx.khet });
   assert.ok(!all.jobs.includes('#/job/B005'));
@@ -49,7 +50,7 @@ test('overview shows how many jobs were cancelled and lists them only when asked
   assert.deepEqual(parseHash('#/?group=cancelled').filters, { group: 'cancelled' });
   assert.ok(!mapRows(rows, {}).includes(cx));
   assert.deepEqual(mapRows(rows, { group: 'cancelled' }), [cx]);
-  assert.match(regions(state, {}).side, new RegExp(`· ${rows.length - 1} งาน`));
+  assert.match(plain(regions(state, {}).side), new RegExp(`· ${rows.length - 1} งาน`));
 });
 
 test('revenue card: no background line; a chip shows money paid this month', () => {

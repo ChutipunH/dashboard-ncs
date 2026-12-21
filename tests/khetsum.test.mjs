@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plain } from './plain.mjs';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { khetSummary, payMonths, itemsOf, revenueByMoney, KHETS } from '../assets/js/rules.js';
@@ -61,7 +62,7 @@ test('khetSumTpl: grouped money header, khet buttons, selected row, totals, empt
   assert.match(month, /<select[^>]*id="ov-summonth"/);
   assert.match(month, /<option value="1999-01" selected>ม\.ค\. 2542<\/option>/);
   assert.equal((month.match(/data-sumkhet=/g) || []).length, KHETS.length, 'every khet row, all zero');
-  assert.match(month, /<tfoot>[\s\S]*<td class="n">0<\/td>/);
+  assert.match(plain(month), /<tfoot>[\s\S]*<td class="n">0<\/td>/);
 });
 
 test('money split by งวด kind: revenue card, pin card, growth chart', async () => {
@@ -73,9 +74,9 @@ test('money split by งวด kind: revenue card, pin card, growth chart', asyn
   const { baht } = await import('../assets/js/format.js');
   const s = khetSummary(rows).sum;
   // revenue card: four rows under รับชำระแล้ว that add up to it
-  const sub = String(paidByKind(rows));
+  const sub = plain(paidByKind(rows));
   for (const k of ITEM_KEYS) assert.ok(sub.includes(`${ITEM_NAME[k]}</span><b>${baht(Math.round(s[k]))}</b>`), k);
-  assert.match(String(sideTpl(rows, rows, {})), /รับชำระแล้ว<\/span><b>[^<]*<\/b><\/div><div class="ov-legsub"/);
+  assert.match(plain(sideTpl(rows, rows, {})), /รับชำระแล้ว<\/span><b>[^<]*<\/b><\/div><div class="ov-legsub"/);
   assert.equal(ITEM_NAME.y1, 'รายได้ค่าธรรมเนียมขอใช้ไฟฟ้า');
   // pin card: only kinds with money
   const r = live.find((x) => itemsOf(x).some((i) => i.amount > 0) && itemsOf(x).some((i) => !(i.amount > 0)));

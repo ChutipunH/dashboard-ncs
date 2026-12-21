@@ -48,6 +48,7 @@ function renderHeader() {
 
 // pages in tab order; moving right slides the new page in from the right, moving back from the left
 const PAGE_ORDER = { overview: 0, track: 1, detail: 2 };
+let navSeq = 0; // the latest transition; an older one ending must not clear the newer one's flag
 let shownView = null;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -67,8 +68,15 @@ export function render() {
     : prev !== next ? (PAGE_ORDER[next] > PAGE_ORDER[prev] ? 'fwd' : 'back')
       : next === 'track' && prevHash !== location.hash ? 'inpage' : null;
   if (!kind) { draw(route); return; }
-  document.documentElement.dataset.nav = kind;
-  if (typeof document.startViewTransition === 'function') { document.startViewTransition(() => draw(route)); return; }
+  const root = document.documentElement;
+  root.dataset.nav = kind;
+  if (typeof document.startViewTransition === 'function') {
+    // the transition names exist only while it plays: a named #app would stop the cards blurring the backdrop
+    const vt = document.startViewTransition(() => draw(route));
+    const mine = ++navSeq;
+    vt.finished.finally(() => { if (mine === navSeq) delete root.dataset.nav; });
+    return;
+  }
   draw(route);
   if (kind === 'inpage') replay(document.querySelector('.tk-main'), 'panel-in');
   else replay($('app'), 'page-in');

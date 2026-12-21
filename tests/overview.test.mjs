@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plain } from './plain.mjs';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { buildHash } from '../assets/js/filters.js';
@@ -51,7 +52,7 @@ test('overview money figures and unknown line', () => {
   for (const f of ['฿749,500', '฿716,750', '฿2,352,500']) assert.ok(out.includes(f), f); // total still includes unbilled
   // unbilled money is never a legend row or an arc, only the note that explains the gap to the total
   assert.match(out, /class="ov-revnote">มูลค่างานทั้งหมดรวมเงินที่ยังไม่ออกใบแจ้งหนี้ ฿886,250<br>นับเฉพาะงานที่มีหนังสืออ้างอิง ไม่รวมงานยกเลิก/);
-  assert.match(out, /ไม่ทราบสถานะ 1 งาน/);
+  assert.match(plain(out), /ไม่ทราบสถานะ 1 งาน/);
 });
 
 const coll = revenueByMoney(rows);
@@ -189,7 +190,7 @@ test('sharePct: share of all jobs, small shares stay visible', () => {
 });
 
 test('khet columns carry their share of all jobs on the chart', () => {
-  const out = String(sideTpl(sample, sample, {}));
+  const out = plain(sideTpl(sample, sample, {}));
   const counts = [...out.matchAll(/<span class="v ">(\d+)<small class="pc">([^<]*)<\/small>/g)];
   assert.ok(counts.length > 0);
   const base = counts.reduce((n, m) => n + Number(m[1]), 0);

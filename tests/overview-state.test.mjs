@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { plain } from './plain.mjs';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, buildHash, nextFilters, overviewFilters } from '../assets/js/filters.js';
@@ -55,7 +56,7 @@ test('region numbers agree with the money and status rules on the same scope', (
   const scoped = scopeRows(rows, f);
   assert.ok(r.side.includes(`>${baht(Math.round(revenueByMoney(scoped).collected))}<`));
   const c = countByGroup(scoped);
-  for (const g of ['pending', 'collecting', 'done']) assert.ok(r.status.includes(`>${c[g]}</b>`), g);
+  for (const g of ['pending', 'collecting', 'done']) assert.ok(plain(r.status).includes(`>${c[g]}</b>`), g);
 });
 
 test('render paints the same regions mount starts from', () => {

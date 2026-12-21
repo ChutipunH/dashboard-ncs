@@ -2,6 +2,7 @@ import { html, raw } from '../html.js';
 import { thaiDate } from '../format.js';
 import { thaiMonth } from '../growth.js';
 import { ITEM_LABEL, NO_KHET } from '../rules.js';
+import { tick } from './ticker.js';
 
 // The per-khet summary card (like the paper report): since the start, or one month by pay date.
 const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -12,7 +13,8 @@ const MONEY_KEYS = ['y1', 'y2', 'y3', 'extra'];
 const headLabel = (s) => { const m = /^(.*?) (\(.*\))$/.exec(s); return m ? html`${m[1]}<br><small>${m[2]}</small>` : s; };
 
 const CHEV = raw('<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>');
-const cells = (e) => html`<td class="n">${num(e.count)}</td><td class="n">${num(e.powered)}</td><td class="n">${num(e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${amt(e[k])}</td>`)}<td class="t">${amt(e.total)}</td>`;
+// key: the row's khet ('รวม' for the footer), so a figure runs from its own old value
+const cells = (e, key = e.khet) => html`<td class="n">${tick(`sum.${key}.count`, e.count)}</td><td class="n">${tick(`sum.${key}.powered`, e.powered)}</td><td class="n">${tick(`sum.${key}.working`, e.working)}</td>${MONEY_KEYS.map((k) => html`<td>${tick(`sum.${key}.${k}`, e[k], 'amt')}</td>`)}<td class="t">${tick(`sum.${key}.total`, e.total, 'amt')}</td>`;
 
 // a khet with nothing in it stays listed (as on the paper report) but steps back
 const rowCls = (e, ui) => {
@@ -47,6 +49,6 @@ export function khetSumTpl(summary, ui = {}) {
     <tr>${MONEY_KEYS.map((k) => html`<th scope="col">${headLabel(ITEM_LABEL[k])}</th>`)}<th scope="col">รวม</th></tr></thead>
     <tbody>${summary.rows.map((e) => html`<tr${raw(rowCls(e, ui))}>
       <th scope="row">${e.khet === NO_KHET ? e.khet : html`<button type="button" class="ov-sumk" data-sumkhet="${e.khet}" aria-pressed="${ui.khet === e.khet ? 'true' : 'false'}">${e.khet}</button>`}</th>${cells(e)}</tr>`)}</tbody>
-    <tfoot><tr><th scope="row">รวม</th>${cells(summary.sum)}</tr></tfoot>
+    <tfoot><tr><th scope="row">รวม</th>${cells(summary.sum, 'รวม')}</tr></tfoot>
   </table></div>`;
 }

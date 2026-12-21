@@ -689,7 +689,7 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
    main.js wraps each change in a view transition where the browser has one, else adds a class ===== */
 :root{--nav-dir:1;--page-in:.8s;--page-out:.4s;--ease-out:cubic-bezier(.25,.75,.3,1)}
 html[data-nav="back"]{--nav-dir:-1}
-#app{view-transition-name:page}
+html[data-nav] #app{view-transition-name:page}
 /* the page area: each snapshot keeps its own size (no stretching), the old one slides out, the new one in */
 ::view-transition-group(page){animation:none}
 ::view-transition-old(page),::view-transition-new(page){width:100%;height:100%;object-fit:none;object-position:top left}
@@ -697,9 +697,9 @@ html[data-nav="back"]{--nav-dir:-1}
 ::view-transition-new(page){animation:page-in var(--page-in) var(--ease-out) .08s both}
 /* the header pieces glide to where the next page puts them (the tracking page is full width) instead of
    showing two headers at once; the overview's search box fades on its own */
-.hd .brand{view-transition-name:brand}
-.hd .tabs{view-transition-name:tabs}
-#hd-tools .ov-search{view-transition-name:search}
+html[data-nav] .hd .brand{view-transition-name:brand}
+html[data-nav] .hd .tabs{view-transition-name:tabs}
+html[data-nav] #hd-tools .ov-search{view-transition-name:search}
 ::view-transition-group(brand),::view-transition-group(tabs){animation-duration:var(--page-in);animation-timing-function:var(--ease-out)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
 #app.page-in{animation:page-in var(--page-in) var(--ease-out) both}
