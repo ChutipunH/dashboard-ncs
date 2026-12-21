@@ -7,7 +7,7 @@ const fig = (key, v, f = 'int', text = fmtTick(f, v)) => ({ dataset: { tick: key
 const box = (...els) => ({ querySelectorAll: () => els });
 
 test('tick writes the final figure in the formats the cards already use', () => {
-  assert.equal(String(tick('a', 1234567, 'baht')), '<span class="tick" data-tick="a" data-v="1234567" data-f="baht">฿1,234,567</span>');
+  assert.equal(String(tick('a', 1234567, 'baht')), '<data class="tick" value="1234567" data-tick="a" data-v="1234567" data-f="baht">฿1,234,567</data>');
   assert.match(String(tick('b', 85, 'pct')), />85%</);
   assert.match(String(tick('c', 1500.5, 'amt')), />1,500.50</);
   assert.match(String(tick('d', 0, 'amt')), />–</);
@@ -44,4 +44,29 @@ test('stopping a run puts every figure at its final value', () => {
   stop();
   assert.equal(a.textContent, '50');
   assert.equal(a.dataset.now, undefined);
+});
+
+test('the donut arcs run with the figures: length and start move together, ending exact', () => {
+  const attrs = {};
+  const arc = { dataset: { arc: 'collected', len: '200.00', off: '0.00', c: '326.73' }, setAttribute: (k, v) => { attrs[k] = v; } };
+  const root = { querySelectorAll: (sel) => (sel === '[data-arc]' ? [arc] : []) };
+  const from = readTicks({ querySelectorAll: (sel) => (sel === '[data-arc]' ? [{ dataset: { arc: 'collected', len: '100', off: '10' } }] : []) });
+  assert.deepEqual(from.get('arc:collected'), [100, 10]);
+  let t = 0; const q = [];
+  runTicks([root], from, { ms: 1000, raf: (fn) => q.push(fn), caf: () => {}, now: () => t });
+  assert.equal(attrs['stroke-dasharray'], '100.00 326.73');
+  assert.equal(attrs['stroke-dashoffset'], '-10.00');
+  t = 500; q.shift()();
+  assert.ok(Number(arc.dataset.nowLen) > 150, 'part way, eased');
+  t = 1000; q.shift()();
+  assert.equal(attrs['stroke-dasharray'], '200.00 326.73');
+  assert.equal(attrs['stroke-dashoffset'], '0.00');
+  assert.equal(arc.dataset.nowLen, undefined);
+});
+
+test('figures are not spans: the cards shrink and fade their label spans (status, donut, phone)', async () => {
+  const { statusTpl, sideTpl } = await import('../assets/js/views/overview.js');
+  const rows = [{ id: 'a', khet: 'กฟน.1', group: 'done', status: 'ชำระครบทุกรายการ', total: 100, y1: 100, y1Bucket: 'collected' }];
+  for (const out of [String(statusTpl(rows)), String(sideTpl(rows, rows, {}))]) assert.doesNotMatch(out, /<span class="tick"/);
+  assert.match(String(sideTpl(rows, rows, {})), /<b><data class="tick"[^>]*data-tick="rev\.pct"/);
 });

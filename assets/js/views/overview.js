@@ -23,9 +23,8 @@ function gauge(money) {
   let off = 0;
   const arcs = MONEY.map(([k, , c]) => {
     const len = total ? (Math.max(0, money[k]) / total) * CIRC : 0;
-    const arc = len > GAP
-      ? html`<circle class="arc" r="${R}" cx="64" cy="64" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${(len - GAP).toFixed(2)} ${CIRC.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`
-      : '';
+    // every arc is drawn, a zero one as an empty dash, so it can grow from where it was on the next filter
+    const arc = html`<circle class="arc" data-arc="${k}" data-len="${len > GAP ? (len - GAP).toFixed(2) : '0'}" data-off="${off.toFixed(2)}" data-c="${CIRC.toFixed(2)}" r="${R}" cx="64" cy="64" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${len > GAP ? (len - GAP).toFixed(2) : '0'} ${CIRC.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
     off += len;
     return arc;
   });
