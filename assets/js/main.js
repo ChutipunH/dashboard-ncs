@@ -4,13 +4,13 @@ import { html } from './html.js';
 import { headerTpl } from './views/header.js';
 import overview from './views/overview.js';
 import detail from './views/detail.js';
-import snap from './views/snap.js';
+import track from './views/track.js';
 import { installPillSlide } from './views/pillslide.js';
 
 const views = {
   overview,
   detail,
-  snap,
+  track,
 };
 
 export const state = { rows: [], generatedAt: '', today: '' };
@@ -36,7 +36,7 @@ async function load() {
 }
 
 function renderHeader() {
-  $('hd').innerHTML = headerTpl({ status, ...state, now: Date.now() });
+  $('hd').innerHTML = headerTpl({ status, ...state, now: Date.now(), view: parseHash(location.hash).view });
 }
 
 export function render() {

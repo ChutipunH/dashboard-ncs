@@ -221,3 +221,53 @@ export function payMonths(rows) {
   }
   return [...set].sort().reverse();
 }
+
+// ขั้นตอนงาน (GLOSSARY): where a job stands on the way from the reference letter to power-on, how long it
+// has been there and, at the last step, how long is left before the target date. One rule for the site.
+export const STAGE_LIMITS = { invoice: { warn: 15, late: 30 }, pay: { warn: 15, late: 30 }, power: { warn: 14 } };
+export const STAGE_LABEL = { invoice: 'รอออกใบแจ้งหนี้', pay: 'รอชำระ', power: 'รอจ่ายไฟ', powered: 'จ่ายไฟแล้ว', unknown: 'ไม่ทราบสถานะ' };
+export const STAGE_STEP = { invoice: 1, pay: 2, power: 3, powered: 4, unknown: 0 }; // letter → invoice → paid → power-on
+export const isPowered = (row) => row?.powerOn === 'จ่ายไฟแล้ว' || /^\d{4}-\d{2}-\d{2}$/.test(String(row?.powerOn ?? ''));
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const since = (from, today) => (isDay(from) && isDay(today) ? Math.round(dayNum(today) - dayNum(from)) : null);
+const byElapsed = (days, lim) => (days === null ? null : days > lim.late ? 'late' : days > lim.warn ? 'warn' : 'ok');
+
+// { step, label, from, days, left, level, extra }: days = days spent in this step (null when its start
+// date is missing); left = days to the target date (power step only); level = ok | warn | late | done | null;
+// extra = the งานเพิ่ม bucket when it still lags behind (shown as a note).
+// The step follows the Y1–Y3 instalments, not the row status: in the sheet "ไม่มีรายการเรียกเก็บ" means no
+// invoice has been raised yet (every instalment still reads รอออกใบแจ้งหนี้).
+export function jobStage(row, today) {
+  const g = rowGroup(row);
+  const all = itemsOf(row);
+  const items = all.filter((it) => it.key !== 'extra');
+  const ex = all.find((it) => it.key === 'extra');
+  const extra = ex && (ex.bucket === 'unbilled' || ex.bucket === 'awaiting') ? ex.bucket : null;
+  const make = (step, from, more = {}) => ({ step, label: STAGE_LABEL[step], from: from ?? null, days: since(from, today), left: null, level: null, extra, ...more });
+  if (g === 'unknown' || g === 'cancelled') return make('unknown', null);
+  const awaiting = items.filter((it) => it.bucket === 'awaiting');
+  if (awaiting.length) {
+    const invs = awaiting.filter((it) => isDay(it.inv)).map((it) => it.inv).sort();
+    const s = make('pay', invs[0] ?? null);
+    return { ...s, level: byElapsed(s.days, STAGE_LIMITS.pay) };
+  }
+  if (items.some((it) => it.bucket === 'unbilled')) {
+    const s = make('invoice', row.refDate);
+    return { ...s, level: byElapsed(s.days, STAGE_LIMITS.invoice) };
+  }
+  // fully paid (or nothing to bill): waiting for power-on, against the target date
+  if (isPowered(row)) return make('powered', null, { level: 'done' });
+  const pays = items.filter((it) => isDay(it.pay)).map((it) => it.pay).sort();
+  const s = make('power', pays.at(-1) ?? null);
+  const left = isDay(row.targetDate) && isDay(today) ? Math.round(dayNum(row.targetDate) - dayNum(today)) : null;
+  return { ...s, left, level: left === null ? null : left < 0 ? 'late' : left <= STAGE_LIMITS.power.warn ? 'warn' : 'ok' };
+}
+
+// most urgent first: late, warn, ok, no colour, done. Within a colour, how far past its step's warning
+// line the job is (days waited beyond it, or days short of the target date), so steps compare fairly.
+const LEVEL_RANK = { late: 0, warn: 1, ok: 2, null: 3, done: 4 };
+const pressure = (s) => (s.step === 'power' ? (s.left === null ? -1e9 : STAGE_LIMITS.power.warn - s.left)
+  : s.days === null ? -1e9 : s.days - (STAGE_LIMITS[s.step]?.warn ?? 0));
+export function stageOrder(a, b) {
+  return LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || pressure(b) - pressure(a);
+}

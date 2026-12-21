@@ -89,6 +89,7 @@ export function normalizeRows(raw) {
     return [{
       id,
       ref: text(r.ref),
+      refDate: parseDate(r.ref_date), // วันที่ได้รับหนังสือ (column C); not the start date
       branchCode,
       branchName: str(r.branch_name),
       startDate: parseDate(r.start_date),
