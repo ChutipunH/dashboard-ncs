@@ -98,3 +98,33 @@ test('an empty khet says so instead of an empty table', () => {
   const empty = KHETS.find((k) => !rows.some((r) => r.khet === k));
   assert.match(String(khetPanelTpl(state, empty)), /ยังไม่มีงานที่มีหนังสืออ้างอิงในเขตนี้/);
 });
+
+test('step filter: the link carries khet and step; unknown steps are dropped', () => {
+  assert.deepEqual(parseHash('#/track?khet=กฟน.2&step=pay').filters, { khet: 'กฟน.2', step: 'pay' });
+  assert.deepEqual(parseHash('#/track?step=nope').filters, {});
+  assert.equal(buildHash('track', { step: 'power' }), '#/track?step=power');
+  assert.equal(buildHash('track', { khet: 'กฟน.2', step: 'x' }), '#/track?khet=%E0%B8%81%E0%B8%9F%E0%B8%99.2');
+});
+
+test('step filter: a card keeps only its step, marks itself, and picking it again clears it', () => {
+  const live = rows.filter((r) => r.khet === K && !isCancelled(r));
+  const steps = live.map((r) => jobStage(r, T).step);
+  const st = ['invoice', 'pay', 'power', 'powered'].find((x) => steps.includes(x));
+  const out = String(khetPanelTpl(state, K, st));
+  const n = [...out.matchAll(/<td class="l nm">/g)].length;
+  assert.equal(n, steps.filter((x) => x === st).length);
+  assert.match(out, new RegExp(`<a class="tk-card[^"]* on" href="#/track\\?khet=[^"]+" aria-current="true"`));
+  assert.equal((out.match(/aria-current="true"/g) || []).length, 1);
+  assert.match(out, /ดูทุกขั้น ×/);
+  const all = String(khetPanelTpl(state, K));
+  assert.equal([...all.matchAll(/<td class="l nm">/g)].length, live.length);
+  assert.match(all, new RegExp(`href="#/track\\?khet=[^"]+&amp;step=${st}"|href="#/track\\?khet=[^"]+&step=${st}"`));
+  // the khet menu keeps the picked step
+  assert.match(String(railTpl(rows, K, st)), new RegExp(`step=${st}`));
+});
+
+test('step filter on ทุกเขต: the right-hand list becomes every job at that step, its column lit', () => {
+  const out = String(allKhetsTpl(state, 'powered'));
+  assert.match(out, /<h2>งานขั้นจ่ายไฟแล้ว <span>\d+ งาน/);
+  assert.match(out, /<th class="on">จ่ายไฟแล้ว<\/th>/);
+});

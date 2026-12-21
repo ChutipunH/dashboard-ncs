@@ -1,7 +1,7 @@
 // Filter state <-> URL hash, and filtering rows by khet / group / year / search text
 // (search matches branch name, branch code, the responsible PEA office, khet or reference letter;
 // spaces never matter and every word typed must match).
-import { rowGroup, NO_KHET, GROUPS } from './rules.js';
+import { rowGroup, NO_KHET, GROUPS, STAGE_FILTERS } from './rules.js';
 
 const KEYS = ['khet', 'group', 'q', 'year'];
 
@@ -18,8 +18,11 @@ export function parseHash(hash) {
     return { view: 'detail', id, filters: {} };
   }
   if (path === '/track') {
-    const k = new URLSearchParams(query).get('khet');
-    return { view: 'track', id: null, filters: k ? { khet: k } : {} };
+    const p = new URLSearchParams(query);
+    const f = {};
+    if (p.get('khet')) f.khet = p.get('khet');
+    if (STAGE_FILTERS.includes(p.get('step'))) f.step = p.get('step');
+    return { view: 'track', id: null, filters: f };
   }
   if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
 
@@ -37,7 +40,13 @@ export function parseHash(hash) {
 
 export function buildHash(view, filters = {}, id = null) {
   if (view === 'detail') return '#/job/' + encodeURIComponent(id ?? '');
-  if (view === 'track') return '#/track' + (filters?.khet ? '?' + new URLSearchParams({ khet: filters.khet }) : '');
+  if (view === 'track') {
+    const p = new URLSearchParams();
+    if (filters?.khet) p.set('khet', filters.khet);
+    if (STAGE_FILTERS.includes(filters?.step)) p.set('step', filters.step);
+    const q = String(p);
+    return '#/track' + (q ? '?' + q : '');
+  }
   const p = new URLSearchParams();
   for (const k of KEYS) {
     const v = filters?.[k];

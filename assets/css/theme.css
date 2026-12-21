@@ -614,6 +614,19 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .tk-card span{font-size:13px;color:#c4d6d4}
 .tk-card b{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
 .tk-card.done b{color:var(--accent)}
+/* the cards are the step filter: they lift on hover, the picked one glows like the open tab */
+a.tk-card{color:inherit;text-decoration:none;cursor:pointer;transition:border-color .2s ease,box-shadow .2s ease,opacity .2s ease,transform .2s ease}
+a.tk-card:hover{border-color:rgba(130,236,228,.5);transform:translateY(-1px)}
+a.tk-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a.tk-card.on{border-color:var(--accent);background:rgba(18,52,56,.92);box-shadow:0 0 0 1px var(--accent),0 0 18px rgba(92,255,216,.28)}
+a.tk-card.on span{color:#e9fffc;font-weight:600}
+.tk-cards.picked a.tk-card:not(.on){opacity:.62}
+.tk-cards.picked a.tk-card:not(.on):hover{opacity:1}
+.tk-head span b{color:var(--accent);font-weight:600}
+.tk-clear{margin-left:2px;color:#e9fffc;text-decoration:none;border:1px solid rgba(130,236,228,.35);border-radius:999px;padding:1px 9px;font-size:12px}
+.tk-clear:hover{border-color:var(--accent);color:var(--accent)}
+.tk-sum th.on,.tk-sum td.on{background:rgba(92,255,216,.08);color:#e9fffc}
+.tk-sum thead th.on{color:var(--accent)}
 .tk-card em,.tk-t em{font-style:normal;font-size:12.5px}
 .tk-money{margin:0;font-size:12.5px;color:#9fc0bc}
 .tk-money b{color:#e9fffc;font-weight:600}
@@ -669,4 +682,29 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
   .tk-cards{grid-template-columns:1fr 1fr}
   .tk-split{grid-template-columns:1fr}
   .tk-narrow{display:block;order:-1;margin:0;padding:8px 14px;font-size:12px;color:#ffe2a8;background:rgba(255,210,122,.1)}
+}
+
+/* ===== page change (ภาพรวม ↔ ติดตามงาน ↔ a job): the page area glides in from the side it comes from.
+   main.js wraps the swap in a view transition where the browser has one, else adds .page-in ===== */
+:root{--nav-dir:1}
+html[data-nav="back"]{--nav-dir:-1}
+#app{view-transition-name:page}
+/* the page area: each snapshot keeps its own size (no stretching), the old one slides out, the new one in */
+::view-transition-group(page){animation:none}
+::view-transition-old(page),::view-transition-new(page){width:100%;height:100%;object-fit:none;object-position:top left}
+::view-transition-old(page){animation:page-out .2s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(page){animation:page-in .42s cubic-bezier(.16,.84,.24,1) both}
+/* the header pieces glide to where the next page puts them (the tracking page is full width) instead of
+   showing two headers at once; the overview's search box fades on its own */
+.hd .brand{view-transition-name:brand}
+.hd .tabs{view-transition-name:tabs}
+#hd-tools .ov-search{view-transition-name:search}
+::view-transition-group(brand),::view-transition-group(tabs){animation-duration:.42s;animation-timing-function:cubic-bezier(.16,.84,.24,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
+#app.page-in{animation:page-in .42s cubic-bezier(.16,.84,.24,1) both}
+@keyframes page-out{to{opacity:0;transform:translateX(calc(var(--nav-dir) * -28px));filter:blur(2px)}}
+@keyframes page-in{from{opacity:0;transform:translateX(calc(var(--nav-dir) * 36px));filter:blur(3px)}}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none}
+  #app.page-in{animation:none}
 }

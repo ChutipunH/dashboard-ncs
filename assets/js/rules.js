@@ -226,6 +226,8 @@ export function payMonths(rows) {
 // has been there and, at the last step, how long is left before the target date. One rule for the site.
 export const STAGE_LIMITS = { invoice: { warn: 15, late: 30 }, pay: { warn: 15, late: 30 }, power: { warn: 14 } };
 export const STAGE_LABEL = { invoice: 'รอออกใบแจ้งหนี้', pay: 'รอชำระ', power: 'รอจ่ายไฟ', powered: 'จ่ายไฟแล้ว', unknown: 'ไม่ทราบสถานะ' };
+// the steps a ติดตามงาน card can narrow the list to
+export const STAGE_FILTERS = ['invoice', 'pay', 'power', 'powered'];
 export const STAGE_STEP = { invoice: 1, pay: 2, power: 3, powered: 4, unknown: 0 }; // letter → invoice → paid → power-on
 export const isPowered = (row) => row?.powerOn === 'จ่ายไฟแล้ว' || /^\d{4}-\d{2}-\d{2}$/.test(String(row?.powerOn ?? ''));
 const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);

@@ -30,14 +30,14 @@ function stageCounts(list) {
   return c;
 }
 
-// the khet menu: every khet always listed, its job count and a thin status bar
-export function railTpl(rows, sel) {
+// the khet menu: every khet always listed, its job count and a thin status bar (a picked step stays picked)
+export function railTpl(rows, sel, step = '') {
   const item = (k, label, list) => {
     const act = live(list);
     const c = countByGroup(act);
     const bar = act.length ? SHOWN.filter((g) => c[g]).map((g) => html`<i style="flex:${c[g]};background:${GROUP_COLOR[g]}"></i>`) : '';
     const on = (sel || '') === (k || '');
-    return html`<a class="tk-k${on ? ' on' : ''}${act.length ? '' : ' z'}" href="${buildHash('track', k ? { khet: k } : {})}"${on ? raw(' aria-current="page"') : ''}>
+    return html`<a class="tk-k${on ? ' on' : ''}${act.length ? '' : ' z'}" href="${buildHash('track', { khet: k || undefined, step })}"${on ? raw(' aria-current="page"') : ''}>
       <span class="tk-kn">${label}</span><b>${act.length}</b><span class="tk-kbar">${bar}</span></a>`;
   };
   // khet codes outside the 12 follow (as on the summary table), then jobs with no khet
@@ -46,7 +46,9 @@ export function railTpl(rows, sel) {
   return html`<nav class="tk-rail" aria-label="เลือกเขต">${item('', 'ทุกเขต', rows)}<div class="tk-sep"></div>${KHETS.map((k) => item(k, k, inKhet(rows, k)))}${others.map((k) => item(k, k, inKhet(rows, k)))}</nav>`;
 }
 
-function cards(list, rows) {
+// the four step cards double as the filter: picking one keeps only that step's jobs, picking it again
+// shows them all. The choice travels in the link, so a link sent to the field team opens the same view.
+function cards(list, rows, khet = '', step = '') {
   const c = stageCounts(list);
   const m = revenueByMoney(rows);
   const L = STAGE_LIMITS;
@@ -55,12 +57,16 @@ function cards(list, rows) {
   const power = c.powerLate || c.powerWarn
     ? html`${c.powerLate ? html`<em class="lv-late">เลยกำหนดเสร็จ ${c.powerLate} งาน</em>` : ''}${c.powerLate && c.powerWarn ? ' · ' : ''}${c.powerWarn ? html`<em class="lv-warn">${LEVEL_WORD.warn} ${c.powerWarn} งาน</em> <em class="tk-mute">(อีก ≤${L.power.warn} วัน)</em>` : ''}`
     : none;
-  return html`<div class="tk-cards">
-    <div class="tk-card"><span>${STAGE_LABEL.invoice}</span><b>${c.invoice}</b>${late(c.invoiceLate, 'invoice')}</div>
-    <div class="tk-card"><span>${STAGE_LABEL.pay}</span><b>${c.pay}</b>${late(c.payLate, 'pay')}</div>
-    <div class="tk-card"><span>${STAGE_LABEL.power}</span><b>${c.power}</b>${power}</div>
-    <div class="tk-card done"><span>${STAGE_LABEL.powered}</span><b>${c.powered}</b><em class="tk-mute">จาก ${list.length} งาน${c.unknown ? ` · ไม่ทราบสถานะ ${c.unknown}` : ''}</em></div>
-  </div>
+  const card = (st, body, extra = '') => {
+    const on = step === st;
+    return html`<a class="tk-card${extra}${on ? ' on' : ''}" href="${buildHash('track', { khet: khet || undefined, step: on ? undefined : st })}"${on ? raw(' aria-current="true"') : ''} title="${on ? 'กดอีกครั้งเพื่อดูทุกขั้น' : `ดูเฉพาะ${STAGE_LABEL[st]}`}"><span>${STAGE_LABEL[st]}</span><b>${c[st]}</b>${body}</a>`;
+  };
+  return html`<nav class="tk-cards${step ? ' picked' : ''}" aria-label="กรองตามขั้นตอน">
+    ${card('invoice', late(c.invoiceLate, 'invoice'))}
+    ${card('pay', late(c.payLate, 'pay'))}
+    ${card('power', power)}
+    ${card('powered', html`<em class="tk-mute">จาก ${list.length} งาน${c.unknown ? ` · ไม่ทราบสถานะ ${c.unknown}` : ''}</em>`, ' done')}
+  </nav>
   <p class="tk-money">รับชำระแล้ว <b>${full(m.collected)}</b> · รอชำระ <b>${full(m.awaiting)}</b> · ยังไม่ออกใบแจ้งหนี้ <b>${full(m.unbilled)}</b></p>`;
 }
 
@@ -123,18 +129,24 @@ function jobRows(list, short, today) {
 
 const jobHead = (short) => html`<thead><tr><th>#</th><th class="l">สาขา</th><th class="l">${short ? 'เขต' : 'กฟฟ.'}</th><th>ได้รับหนังสือ</th><th class="l">ขั้นตอนตอนนี้</th><th>ค้างขั้นนี้มาแล้ว</th>${short ? '' : html`<th>Y1 Y2 Y3</th><th class="r">มูลค่างาน</th>`}<th class="l">กำหนดเสร็จ</th></tr></thead>`;
 
-export function khetPanelTpl(state, khet) {
+// what the heading says about the list: how many shown, and the way back to every step
+const countLine = (shown, all, khet, step) => (step
+  ? html`${shown} จาก ${all} งาน · เฉพาะ<b>${STAGE_LABEL[step]}</b> · <a class="tk-clear" href="${buildHash('track', { khet: khet || undefined })}">ดูทุกขั้น ×</a>`
+  : html`${all} งาน · เรียงจากงานที่ต้องเร่งที่สุด`);
+
+export function khetPanelTpl(state, khet, step = '') {
   const rows = inKhet(state.rows, khet);
   const list = staged(rows, state.today).sort(byUrgency);
-  return html`<header class="tk-head"><h1>ติดตามงาน · ${khet}</h1><span>${list.length} งาน · เรียงจากงานที่ต้องเร่งที่สุด</span></header>
-  ${cards(list, rows)}
-  ${list.length ? html`<table class="tk-t${list.length > 20 ? ' dense' : ''}">${jobHead(false)}<tbody>${jobRows(list, false, state.today)}</tbody></table>`
-    : html`<div class="tk-empty">ยังไม่มีงานที่มีหนังสืออ้างอิงในเขตนี้</div>`}
+  const shown = step ? list.filter(({ s }) => s.step === step) : list;
+  return html`<header class="tk-head"><h1>ติดตามงาน · ${khet}</h1><span>${countLine(shown.length, list.length, khet, step)}</span></header>
+  ${cards(list, rows, khet, step)}
+  ${shown.length ? html`<table class="tk-t${shown.length > 20 ? ' dense' : ''}">${jobHead(false)}<tbody>${jobRows(shown, false, state.today)}</tbody></table>`
+    : html`<div class="tk-empty">${step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}ในเขตนี้` : 'ยังไม่มีงานที่มีหนังสืออ้างอิงในเขตนี้'}</div>`}
   ${footTpl(rows.filter(isCancelled).length)}`;
 }
 
-const URGENT_MAX = 12;
-export function allKhetsTpl(state) {
+const LIST_MAX = 16;
+export function allKhetsTpl(state, step = '') {
   const all = staged(state.rows, state.today);
   const khets = [...KHETS, ...new Set(state.rows.filter((r) => !KHETS.includes(r.khet)).map((r) => r.khet ?? NO_KHET))];
   const line = (k) => {
@@ -143,18 +155,23 @@ export function allKhetsTpl(state) {
   };
   const lines = [...new Set(khets)].map(line).filter((l) => KHETS.includes(l.k) || l.n);
   const tag = (n, lv, word = LEVEL_WORD[lv]) => (n ? html`<em class="lv-${lv}"> · ${word} ${n}</em>` : '');
-  const cells = (l) => html`<td>${l.n}</td><td>${l.c.invoice}${tag(l.c.invoiceLate, 'late')}</td><td>${l.c.pay}${tag(l.c.payLate, 'late')}</td>
-    <td>${l.c.power}${tag(l.c.powerLate, 'late', 'เลยกำหนด')}${tag(l.c.powerWarn, 'warn')}</td><td>${l.c.powered}</td>`;
-  const urgent = all.filter(({ s }) => s.level === 'late' || s.level === 'warn').sort(byUrgency);
-  return html`<header class="tk-head"><h1>ติดตามงาน · ทุกเขต</h1><span>${all.length} งาน</span></header>
-  ${cards(all, state.rows)}
+  const col = (st) => (step === st ? ' class="on"' : '');
+  const cells = (l) => html`<td>${l.n}</td><td${raw(col('invoice'))}>${l.c.invoice}${tag(l.c.invoiceLate, 'late')}</td><td${raw(col('pay'))}>${l.c.pay}${tag(l.c.payLate, 'late')}</td>
+    <td${raw(col('power'))}>${l.c.power}${tag(l.c.powerLate, 'late', 'เลยกำหนด')}${tag(l.c.powerWarn, 'warn')}</td><td${raw(col('powered'))}>${l.c.powered}</td>`;
+  // right-hand list: the jobs to push, or with a step picked, every job at that step
+  const pick = step ? all.filter(({ s }) => s.step === step) : all.filter(({ s }) => s.level === 'late' || s.level === 'warn');
+  pick.sort(byUrgency);
+  const title = step ? `งานขั้น${STAGE_LABEL[step]}` : 'งานที่ต้องเร่ง';
+  const empty = step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}` : 'ไม่มีงานที่ล่าช้าหรือควรเร่ง';
+  return html`<header class="tk-head"><h1>ติดตามงาน · ทุกเขต</h1><span>${step ? countLine(pick.length, all.length, '', step) : html`${all.length} งาน`}</span></header>
+  ${cards(all, state.rows, '', step)}
   <div class="tk-split">
-    <table class="tk-t tk-sum"><thead><tr><th class="l">เขต</th><th>งาน</th><th>${STAGE_LABEL.invoice}</th><th>${STAGE_LABEL.pay}</th><th>${STAGE_LABEL.power}</th><th>${STAGE_LABEL.powered}</th></tr></thead>
-      <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', { khet: l.k })}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
+    <table class="tk-t tk-sum"><thead><tr><th class="l">เขต</th><th>งาน</th>${['invoice', 'pay', 'power', 'powered'].map((st) => html`<th${raw(col(st))}>${STAGE_LABEL[st]}</th>`)}</tr></thead>
+      <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', { khet: l.k, step })}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
       <tfoot><tr><th class="l">รวม</th>${cells({ n: all.length, c: stageCounts(all) })}</tr></tfoot></table>
-    <section class="tk-urgent"><h2>งานที่ต้องเร่ง <span>${urgent.length} งาน${urgent.length > URGENT_MAX ? ` · แสดง ${URGENT_MAX} งานแรก เลือกเขตด้านซ้ายเพื่อดูครบ` : ''}</span></h2>
-      ${urgent.length ? html`<table class="tk-t dense">${jobHead(true)}<tbody>${jobRows(urgent.slice(0, URGENT_MAX), true, state.today)}</tbody></table>`
-        : html`<div class="tk-empty">ไม่มีงานที่ล่าช้าหรือควรเร่ง</div>`}</section>
+    <section class="tk-urgent"><h2>${title} <span>${pick.length} งาน${pick.length > LIST_MAX ? ` · แสดง ${LIST_MAX} งานแรก เลือกเขตด้านซ้ายเพื่อดูครบ` : ''}</span></h2>
+      ${pick.length ? html`<table class="tk-t dense">${jobHead(true)}<tbody>${jobRows(pick.slice(0, LIST_MAX), true, state.today)}</tbody></table>`
+        : html`<div class="tk-empty">${empty}</div>`}</section>
   </div>
   ${footTpl(state.rows.filter(isCancelled).length)}`;
 }
@@ -176,9 +193,10 @@ function footTpl(cancelled) {
 
 export function render(state, route) {
   const khet = route?.filters?.khet || '';
+  const step = route?.filters?.step || '';
   return html`<div class="tk-page">
-  <aside class="tk-side">${railTpl(state.rows, khet)}</aside>
-  <div class="tk-main">${khet ? khetPanelTpl(state, khet) : allKhetsTpl(state)}</div>
+  <aside class="tk-side">${railTpl(state.rows, khet, step)}</aside>
+  <div class="tk-main">${khet ? khetPanelTpl(state, khet, step) : allKhetsTpl(state, step)}</div>
   <p class="tk-narrow">หน้านี้ออกแบบสำหรับแคปหน้าจอจากจอคอม (แนวนอน)</p>
 </div>`;
 }
