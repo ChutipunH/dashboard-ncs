@@ -255,6 +255,13 @@ function countLine(shown, all, v, short = false) {
 
 // opts: the sort and the column filters from the link (see keep)
 const viewOf = (khet, step, opts = {}) => ({ ...keep(opts), khet, step });
+// The table keeps its size while a filter narrows it: the box is as tall as the rows before any column
+// filter, the row height follows that count too, and the columns have set widths, so ticking values in a
+// menu never shrinks the table or moves the headers under the pointer.
+const tableBox = (rows, dense, inner, short = false) => {
+  const d = dense || rows > 16;
+  return html`<div class="tk-tbox${d ? ' dense' : ''}" style="--rows:${rows}"><table class="tk-t tk-jobs${short ? ' short' : ''}${d ? ' dense' : ''}">${inner}</table></div>`;
+};
 // a filter that leaves nothing keeps the header (and its menus) with a line saying so
 const noMatch = (cols) => html`<tr class="tk-none"><td colspan="${cols}">ไม่มีงานที่ตรงกับตัวกรอง · กดหัวคอลัมน์ที่มีรูปกรวยเพื่อแก้</td></tr>`;
 
@@ -266,7 +273,7 @@ export function khetPanelTpl(state, khet, step = '', opts = {}) {
   const shown = sortJobs(filterJobs(base, v, { today: state.today }), v.sort, v.dir);
   return html`<header class="tk-head"><h1>ติดตามงาน · ${khet}</h1><span>${countLine(shown.length, list.length, v)}</span></header>
   ${cards(list, rows, khet, step, v)}
-  ${shown.length || (base.length && filtered(v).length) ? html`<table class="tk-t${shown.length > 16 ? ' dense' : ''}">${jobHead(false, v, base, state.today)}<tbody>${shown.length ? jobRows(shown, false, state.today) : noMatch(10)}</tbody></table>`
+  ${shown.length || (base.length && filtered(v).length) ? tableBox(base.length, false, html`${jobHead(false, v, base, state.today)}<tbody>${shown.length ? jobRows(shown, false, state.today) : noMatch(10)}</tbody>`)
     : html`<div class="tk-empty">${step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}ในเขตนี้` : 'ยังไม่มีงานที่มีหนังสืออ้างอิงในเขตนี้'}</div>`}
   ${footTpl(rows.filter(isCancelled).length)}`;
 }
@@ -297,7 +304,7 @@ export function allKhetsTpl(state, step = '', opts = {}) {
       <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', keep(v, { khet: l.k }))}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
       <tfoot><tr><th class="l">รวม</th>${cells({ n: all.length, c: stageCounts(all) })}</tr></tfoot></table>
     <section class="tk-urgent"><h2>${title} <span>${pick.length} งาน${pick.length > LIST_MAX ? ` · แสดง ${LIST_MAX} งานแรก เลือกเขตด้านซ้ายเพื่อดูครบ` : ''}</span></h2>
-      ${pick.length || (base.length && filtered(v).length) ? html`<table class="tk-t dense">${jobHead(true, v, base, state.today)}<tbody>${pick.length ? jobRows(pick.slice(0, LIST_MAX), true, state.today) : noMatch(7)}</tbody></table>`
+      ${pick.length || (base.length && filtered(v).length) ? tableBox(Math.min(base.length, LIST_MAX), true, html`${jobHead(true, v, base, state.today)}<tbody>${pick.length ? jobRows(pick.slice(0, LIST_MAX), true, state.today) : noMatch(7)}</tbody>`, true)
         : html`<div class="tk-empty">${empty}</div>`}</section>
   </div>
   ${footTpl(state.rows.filter(isCancelled).length)}`;
@@ -333,6 +340,8 @@ export function render(state, route) {
 // a click outside or Escape closes it. A change made in a menu does not play the panel animation.
 let openCol = null;
 let quiet = false;
+let fromMenu = false; // the last change was made in a menu
+let lastHash = null;
 let off = null;
 export function takeQuiet() { const q = quiet; quiet = false; return q; }
 export function mount(root) {
@@ -341,7 +350,11 @@ export function mount(root) {
   if (!root?.querySelector || typeof document === 'undefined') return;
   const menus = () => [...root.querySelectorAll('details.tk-hm')];
   const closeAll = () => { openCol = null; for (const d of menus()) d.open = false; };
-  if (openCol) { const d = root.querySelector(`details.tk-hm[data-col="${openCol}"]`); if (d) d.open = true; else openCol = null; }
+  // reopen only after a change made in the menu, or a redraw of the same view (data refresh); any other
+  // way here (back button, a typed link) starts closed
+  const here = typeof location !== 'undefined' ? location.hash : null;
+  if (openCol && (fromMenu || here === lastHash)) { const d = root.querySelector(`details.tk-hm[data-col="${openCol}"]`); if (d) d.open = true; else openCol = null; } else openCol = null;
+  fromMenu = false; lastHash = here;
   const onToggle = (e) => {
     const d = e.target;
     if (!d?.matches?.('details.tk-hm')) return;
@@ -350,7 +363,7 @@ export function mount(root) {
   };
   const onClick = (e) => {
     const a = e.target?.closest?.('.tk-menu a');
-    if (a) { quiet = true; if ('close' in a.dataset) openCol = null; return; }
+    if (a) { quiet = true; fromMenu = true; if ('close' in a.dataset) openCol = null; return; }
     if (!e.target?.closest?.('details.tk-hm')) { if (openCol || menus().some((d) => d.open)) closeAll(); }
   };
   const onKey = (e) => { if (e.key === 'Escape' && menus().some((d) => d.open)) closeAll(); };

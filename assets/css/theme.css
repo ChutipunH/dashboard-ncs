@@ -672,6 +672,17 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-t tr.lvr-late td.n{box-shadow:inset 3px 0 0 #ff5c72}
 .tk-t tr.lvr-warn td.n{box-shadow:inset 3px 0 0 #ffd27a}
 .tk-t.dense{font-size:12.5px}
+/* job tables: a box that holds the unfiltered height (rows × row height + header) and set column widths */
+.tk-tbox{--rowh:33px;min-height:calc(28px + var(--rows) * var(--rowh));background:rgba(8,24,29,.9);border-radius:12px}
+.tk-tbox.dense{--rowh:21.75px}
+@media (min-height:1000px){.tk-tbox.dense{--rowh:27.75px}}
+.tk-tbox>.tk-t{background:none}
+.tk-jobs{table-layout:fixed}
+.tk-jobs td.nm,.tk-jobs td:nth-child(3){overflow:hidden;text-overflow:ellipsis}
+.tk-jobs th:nth-child(1){width:2.5%}.tk-jobs th:nth-child(2){width:21.5%}.tk-jobs th:nth-child(3){width:12.3%}.tk-jobs th:nth-child(4){width:8.4%}
+.tk-jobs th:nth-child(5){width:16.2%}.tk-jobs th:nth-child(6){width:9.8%}.tk-jobs th:nth-child(7){width:7.3%}.tk-jobs th:nth-child(8){width:7.3%}.tk-jobs th:nth-child(9){width:14.7%}
+.tk-jobs.short th:nth-child(1){width:3.5%}.tk-jobs.short th:nth-child(2){width:23.5%}.tk-jobs.short th:nth-child(3){width:7%}.tk-jobs.short th:nth-child(4){width:11.5%}
+.tk-jobs.short th:nth-child(5){width:21.5%}.tk-jobs.short th:nth-child(6){width:13%}.tk-jobs.short th:nth-child(7){width:20%}
 .tk-t.dense td{padding-top:1px;padding-bottom:1px;line-height:1.5}
 @media (min-height:1000px){.tk-t.dense td{padding-top:4px;padding-bottom:4px}}
 .tk-steps{display:inline-flex;gap:2px;margin-right:8px;vertical-align:1px}
