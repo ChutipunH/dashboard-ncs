@@ -685,26 +685,38 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 }
 
 /* ===== page change (ภาพรวม ↔ ติดตามงาน ↔ a job): the page area glides in from the side it comes from.
-   main.js wraps the swap in a view transition where the browser has one, else adds .page-in ===== */
-:root{--nav-dir:1}
+   Inside ติดตามงาน (another khet, a step card) only the main panel changes: it settles in from below.
+   main.js wraps each change in a view transition where the browser has one, else adds a class ===== */
+:root{--nav-dir:1;--page-in:.8s;--page-out:.4s;--ease-out:cubic-bezier(.25,.75,.3,1)}
 html[data-nav="back"]{--nav-dir:-1}
 #app{view-transition-name:page}
 /* the page area: each snapshot keeps its own size (no stretching), the old one slides out, the new one in */
 ::view-transition-group(page){animation:none}
 ::view-transition-old(page),::view-transition-new(page){width:100%;height:100%;object-fit:none;object-position:top left}
-::view-transition-old(page){animation:page-out .2s cubic-bezier(.4,0,1,1) both}
-::view-transition-new(page){animation:page-in .42s cubic-bezier(.16,.84,.24,1) both}
+::view-transition-old(page){animation:page-out var(--page-out) cubic-bezier(.4,0,1,1) both}
+::view-transition-new(page){animation:page-in var(--page-in) var(--ease-out) .08s both}
 /* the header pieces glide to where the next page puts them (the tracking page is full width) instead of
    showing two headers at once; the overview's search box fades on its own */
 .hd .brand{view-transition-name:brand}
 .hd .tabs{view-transition-name:tabs}
 #hd-tools .ov-search{view-transition-name:search}
-::view-transition-group(brand),::view-transition-group(tabs){animation-duration:.42s;animation-timing-function:cubic-bezier(.16,.84,.24,1)}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
-#app.page-in{animation:page-in .42s cubic-bezier(.16,.84,.24,1) both}
-@keyframes page-out{to{opacity:0;transform:translateX(calc(var(--nav-dir) * -28px));filter:blur(2px)}}
-@keyframes page-in{from{opacity:0;transform:translateX(calc(var(--nav-dir) * 36px));filter:blur(3px)}}
+::view-transition-group(brand),::view-transition-group(tabs){animation-duration:var(--page-in);animation-timing-function:var(--ease-out)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
+#app.page-in{animation:page-in var(--page-in) var(--ease-out) both}
+@keyframes page-out{to{opacity:0;transform:translateX(calc(var(--nav-dir) * -32px));filter:blur(3px)}}
+@keyframes page-in{from{opacity:0;transform:translateX(calc(var(--nav-dir) * 44px));filter:blur(4px)}}
+/* inside ติดตามงาน: the khet menu stays put (its highlight moves), the main panel crossfades and rises */
+html[data-nav="inpage"] .tk-main{view-transition-name:tk-main}
+html[data-nav="inpage"]::view-transition-old(page),html[data-nav="inpage"]::view-transition-new(page){animation:none}
+html[data-nav="inpage"]::view-transition-old(page){opacity:0}
+::view-transition-group(tk-main){animation:none}
+::view-transition-old(tk-main),::view-transition-new(tk-main){width:100%;height:100%;object-fit:none;object-position:top left}
+::view-transition-old(tk-main){animation:panel-out .35s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(tk-main){animation:panel-in .7s var(--ease-out) .1s both}
+.tk-main.panel-in{animation:panel-in .7s var(--ease-out) both}
+@keyframes panel-out{to{opacity:0;transform:translateY(-8px)}}
+@keyframes panel-in{from{opacity:0;transform:translateY(14px)}}
 @media (prefers-reduced-motion:reduce){
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none}
-  #app.page-in{animation:none}
+  #app.page-in,.tk-main.panel-in{animation:none}
 }

@@ -51,20 +51,27 @@ const PAGE_ORDER = { overview: 0, track: 1, detail: 2 };
 let shownView = null;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+let shownHash = null;
+// restart a CSS entrance animation (the fallback where view transitions are missing)
+const replay = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
 export function render() {
   const route = parseHash(location.hash);
   const next = views[route.view] ? route.view : 'overview';
   const prev = shownView;
-  const changing = status === 'ready' && prev !== null && prev !== next && !reducedMotion();
-  if (status === 'ready') shownView = next;
-  if (!changing) { draw(route); return; }
-  document.documentElement.dataset.nav = PAGE_ORDER[next] > PAGE_ORDER[prev] ? 'fwd' : 'back';
+  const prevHash = shownHash;
+  const ready = status === 'ready';
+  if (ready) { shownView = next; shownHash = location.hash; }
+  // another page, or (on ติดตามงาน) another khet or step card
+  const kind = !ready || prev === null || reducedMotion() ? null
+    : prev !== next ? (PAGE_ORDER[next] > PAGE_ORDER[prev] ? 'fwd' : 'back')
+      : next === 'track' && prevHash !== location.hash ? 'inpage' : null;
+  if (!kind) { draw(route); return; }
+  document.documentElement.dataset.nav = kind;
   if (typeof document.startViewTransition === 'function') { document.startViewTransition(() => draw(route)); return; }
   draw(route);
-  const app = $('app');
-  app.classList.remove('page-in');
-  void app.offsetWidth; // restart the animation
-  app.classList.add('page-in');
+  if (kind === 'inpage') replay(document.querySelector('.tk-main'), 'panel-in');
+  else replay($('app'), 'page-in');
 }
 
 function draw(route) {

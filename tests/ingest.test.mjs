@@ -140,3 +140,29 @@ test('rejected part leaves inbox unchanged and leaks nothing', () => {
   run('store', ev(fresh, cases[0]), join(fresh, 'inbox'));
   assert.ok(!existsSync(join(fresh, 'inbox')));
 });
+
+test('a money field holding a date (or text) refuses the batch, without echoing values', () => {
+  const ok = mk().rows[0];
+  const date = { ...ok, y3: '2045-12-04T00:00:00.000Z' };
+  const errs = validatePart(mk({ rows: [ok, date, { ...date }] }), allow);
+  assert.ok(errs.some((e) => /"y3" is not an amount in 2 rows \(first: row 1\)/.test(e)), errs.join('|'));
+  assert.ok(!errs.join('|').includes('2045'), 'values stay out of the log');
+  assert.ok(validatePart(mk({ rows: [{ ...ok, total: 'ไม่มี' }] }), allow).some((e) => /"total" is not an amount/.test(e)));
+});
+
+test('amounts Excel really sends still pass: numbers, decimals, commas, ฿, dash for zero, empty', () => {
+  const ok = mk().rows[0];
+  for (const v of [53323, '53323', '53323.5', '1,234.50', '฿1,200', '-', '', ' 42 ']) {
+    assert.deepEqual(validatePart(mk({ rows: [{ ...ok, y1: v }] }), allow), [], String(v));
+  }
+});
+
+test('a date field must read as a date in 2015–2040; serials, ISO and Thai dd/mm/yyyy pass', () => {
+  const ok = mk().rows[0];
+  for (const v of ['46000', 46000, '2026-11-05', '2026-11-05T00:00:00Z', '05/11/2569', '5/11/2026', '']) {
+    assert.deepEqual(validatePart(mk({ rows: [{ ...ok, ref_date: v }] }), allow), [], String(v));
+  }
+  const letter = validatePart(mk({ rows: [{ ...ok, ref_date: 'กขท.(ขธ)123/2569' }] }), allow);
+  assert.ok(letter.some((e) => /"ref_date" is not a date/.test(e)), letter.join('|'));
+  assert.ok(validatePart(mk({ rows: [{ ...ok, target_date: '1990-01-01' }] }), allow).some((e) => /"target_date" is not a date/.test(e)));
+});
