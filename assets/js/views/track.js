@@ -64,10 +64,11 @@ function cards(list, rows) {
   <p class="tk-money">รับชำระแล้ว <b>${full(m.collected)}</b> · รอชำระ <b>${full(m.awaiting)}</b> · ยังไม่ออกใบแจ้งหนี้ <b>${full(m.unbilled)}</b></p>`;
 }
 
-// the step cell: four marks (letter, invoice, paid, power-on), the step's name and a note when งานเพิ่ม lags
+// the step cell: four marks (letter, invoice, paid, power-on) saying only where the job is, its name, and a
+// note when งานเพิ่ม lags. Urgency is not coloured here: it lives on the boxed number and the row edge.
 function stageCell(s) {
   const n = STAGE_STEP[s.step];
-  const marks = [1, 2, 3, 4].map((i) => html`<i class="${i < n || s.step === 'powered' ? 'past' : i === n ? `now lv-${s.level ?? 'none'}` : ''}"></i>`);
+  const marks = [1, 2, 3, 4].map((i) => html`<i class="${i < n || s.step === 'powered' ? 'past' : i === n ? 'now' : ''}"></i>`);
   const note = s.extra ? html`<small>งานเพิ่ม${s.extra === 'awaiting' ? 'รอชำระ' : 'ยังไม่ออกใบแจ้งหนี้'}</small>` : '';
   return html`<span class="tk-steps" aria-hidden="true">${marks}</span><b>${STAGE_LABEL[s.step]}</b>${note}`;
 }

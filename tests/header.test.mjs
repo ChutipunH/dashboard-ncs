@@ -24,7 +24,7 @@ test('header: two tabs, the open page marked (a job page marks neither)', () => 
   assert.match(ov, /<nav class="tabs" aria-label="หน้า"><a class="on" href="#\/" aria-current="page">ภาพรวม<\/a><a href="#\/track">ติดตามงาน<\/a><\/nav>/);
   assert.match(String(headerMod.tabsTpl('track')), /<a class="on" href="#\/track" aria-current="page">ติดตามงาน</);
   assert.doesNotMatch(String(headerMod.tabsTpl('detail')), /aria-current/);
-  assert.match(hdr('#/', { ...ctx, view: 'overview' }), /class="tabs"/);
+  assert.match(hdr('#/', { ...ctx, view: 'overview' }), /<\/div><\/div><nav class="tabs"/, 'tabs follow the brand block, not inside it');
 });
 
 test('header: loading state still shows title', () => {

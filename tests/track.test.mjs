@@ -52,6 +52,8 @@ test('step, days in the step and the due date sit in their own columns', () => {
   assert.match(out, /<th>ค้างขั้นนี้มาแล้ว<\/th>/);
   assert.doesNotMatch(out, /<th>จ่ายไฟ<\/th>/, 'the power-on column is gone; the step says it');
   assert.match(out, /<svg viewBox/, 'Y1–Y3 circles carry an icon');
+  assert.match(out, /<i class="now"><\/i>/);
+  assert.doesNotMatch(out, /class="now lv-/, 'step marks say where, not how urgent (yellow there read as รอชำระ)');
   assert.match(out, /class="lvr-late"/);
   const none = String(khetPanelTpl({ ...state, rows: [{ ...r, refDate: null }] }, 'กฟน.1'));
   assert.match(none, /ไม่มีวันที่ได้หนังสือ/);

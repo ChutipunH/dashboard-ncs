@@ -564,24 +564,37 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
   .ov-defs summary{min-height:44px}
 }
 
-/* ===== header tabs: ภาพรวม | ติดตามงาน (the highlight slides, see pillslide.js) ===== */
-.tabs{position:relative;display:inline-flex;margin-left:auto;padding:3px;border-radius:999px;border:1px solid var(--line);background:rgba(3,12,16,.55)}
-.tabs a{position:relative;padding:7px 18px;border-radius:999px;color:#c4d6d4;text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap}
-.tabs a.on{background:var(--accent);color:#04181a;font-weight:600}
-.tabs.has-pill>a.on{background:transparent}
-.tabs a:not(.on):hover{color:#fff}
-.tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-@media (max-width:560px){.brand{flex-wrap:wrap}.tabs{margin-left:0;width:100%}.tabs a{flex:1;text-align:center}}
-@media (pointer:coarse){.tabs a{padding:11px 18px}}
+/* ===== header row: logo + title | folder tabs on the bottom line | the page's tools (overview: search) ===== */
+.hd{display:flex;align-items:flex-end;gap:8px 22px;border-bottom:1px solid rgba(130,236,228,.28)}
+.hd-top{display:contents}
+.hd .brand{padding-bottom:10px}
+.hd-tools{flex:1;min-width:0;display:flex;justify-content:flex-end;align-self:center;padding-bottom:2px}
+.hd-tools .ov-search{width:100%;max-width:620px}
+.hd-tools .ov-q{padding:10px 42px 10px 40px;font-size:14.5px;border-radius:12px}
+.tabs{display:flex;gap:2px;margin-bottom:-1px}
+.tabs a{padding:9px 22px 10px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;color:#9fc0bc;text-decoration:none;font-size:14.5px;font-weight:500;white-space:nowrap}
+.tabs a:not(.on):hover{color:#fff;background:rgba(130,236,228,.06)}
+.tabs a.on{color:#fff;font-weight:600;background:#071419;border-color:rgba(130,236,228,.28)}
+.tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+@media (pointer:coarse){.tabs a{padding:12px 22px}}
+/* narrow screens: logo, then the search, then the tabs sitting on the line above the page */
+@media (max-width:760px){
+  .hd{flex-wrap:wrap}
+  .hd .brand{flex:1 1 100%;padding-bottom:0}
+  .hd-tools{order:1;flex:1 1 100%;padding-bottom:4px}
+  .hd-tools:empty{display:none}
+  .hd-tools .ov-search{max-width:none}
+  .tabs{order:2}
+}
 
 /* ===== ติดตามงาน: one landscape screen per khet to capture and send (solid surfaces, no motion) ===== */
 .shell:has(.tk-page){max-width:none;padding:8px 14px 0}
-.shell:has(.tk-page) .hd{margin-bottom:8px}
+.shell:has(.tk-page) .hd{margin-bottom:0}
 .shell:has(.tk-page) .brand img{width:44px;height:auto}
 body:has(.tk-page) .sky{display:none}
 body:has(.tk-page){background:#061217}
 #app>.tk-page{grid-column:1/-1}
-.tk-page{display:grid;grid-template-columns:196px minmax(0,1fr);gap:0;min-height:calc(100vh - 78px);background:#061217;border-top:1px solid rgba(130,236,228,.12)}
+.tk-page{display:grid;grid-template-columns:196px minmax(0,1fr);gap:0;min-height:calc(100vh - 74px);background:#061217}
 .tk-side{background:#0a1c21;border-right:1px solid rgba(130,236,228,.16);padding:10px 8px}
 .tk-rail{display:flex;flex-direction:column;gap:1px}
 .tk-sep{height:1px;background:rgba(130,236,228,.14);margin:5px 4px}
@@ -622,9 +635,8 @@ body:has(.tk-page){background:#061217}
 @media (min-height:1000px){.tk-t.dense td{padding-top:4px;padding-bottom:4px}}
 .tk-steps{display:inline-flex;gap:2px;margin-right:8px;vertical-align:1px}
 .tk-steps i{width:12px;height:5px;border-radius:2px;background:rgba(255,255,255,.12)}
-.tk-steps i.past{background:#3f8f88}
-.tk-steps i.now{background:#c4d6d4}
-.tk-steps i.now.lv-ok{background:#5cffd8}.tk-steps i.now.lv-warn{background:#ffd27a}.tk-steps i.now.lv-late{background:#ff5c72}
+.tk-steps i.past{background:#4a6f6c}
+.tk-steps i.now{background:#eafffb}
 .tk-dot{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;margin:0 1.5px;vertical-align:middle}
 .tk-dot svg{width:16px;height:16px;display:block}
 .tk-dot.paid{background:var(--c-done)}.tk-dot.wait{background:var(--c-progress)}.tk-dot.unb{background:var(--c-pending)}

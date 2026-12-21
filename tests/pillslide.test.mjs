@@ -13,5 +13,5 @@ test('a toggle group keeps the same key when it is re-rendered', () => {
 
 test('the highlight covers the selected option', () => {
   assert.deepEqual(pillBox({ offsetLeft: 92, offsetTop: 2, offsetWidth: 80, offsetHeight: 26 }), { x: 92, y: 2, w: 80, h: 26 });
-  assert.deepEqual(Object.keys(ITEM_OF), ['.seg', '.yearbar', '.tabs']);
+  assert.deepEqual(Object.keys(ITEM_OF), ['.seg', '.yearbar']);
 });

@@ -35,8 +35,15 @@ async function load() {
   render();
 }
 
+// the header is redrawn every minute (data age); the slot a page puts its own tools in (the overview's
+// search box) is left alone, so typing is never interrupted
+let hdTop = null;
 function renderHeader() {
-  $('hd').innerHTML = headerTpl({ status, ...state, now: Date.now(), view: parseHash(location.hash).view });
+  if (!hdTop) {
+    $('hd').innerHTML = '<div class="hd-top"></div><div class="hd-tools" id="hd-tools"></div>';
+    hdTop = $('hd').firstChild;
+  }
+  hdTop.innerHTML = headerTpl({ status, ...state, now: Date.now(), view: parseHash(location.hash).view });
 }
 
 export function render() {

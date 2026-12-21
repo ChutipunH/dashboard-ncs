@@ -1,4 +1,5 @@
-// Page header (NCS logo, title, updated time) .
+// Page header: NCS logo, title and updated time, then the page tabs (folder style, sitting on the
+// header's bottom line). The overview puts its search box in the slot after them (#hd-tools).
 // Pure templates so they can be unit-tested in node; main.js owns the DOM.
 import { thaiDateTime } from '../format.js';
 import { html } from '../html.js';
@@ -34,5 +35,5 @@ export function headerTpl(ctx) {
     const now = ctx.now ?? Date.now();
     live = html`<span class="live ${isStale(ctx.generatedAt, now) ? 'down' : 'ok'}" role="status"><i></i>${dataAge(ctx.generatedAt, now)}</span>`;
   }
-  return html`<div class="brand"><img src="assets/img/logo-mark.png" alt="" width="62" height="50"><div><h1>${APP_TITLE}</h1><small>${sub}${live}</small></div>${tabsTpl(ctx.view)}</div>`;
+  return html`<div class="brand"><img src="assets/img/logo-mark.png" alt="" width="62" height="50"><div><h1>${APP_TITLE}</h1><small>${sub}${live}</small></div></div>${tabsTpl(ctx.view)}`;
 }

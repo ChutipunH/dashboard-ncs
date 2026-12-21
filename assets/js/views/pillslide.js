@@ -1,7 +1,7 @@
 // Toggle groups (.seg buttons, the year chips): the selected highlight is one pill that slides
 // to the option just picked. Groups are re-rendered on every change, so the pill's old place is
 // read on the click (capture phase) and replayed on the new group before it moves.
-export const ITEM_OF = { '.seg': 'button', '.yearbar': 'a.chip', '.tabs': 'a' };
+export const ITEM_OF = { '.seg': 'button', '.yearbar': 'a.chip' };
 const GROUP_SEL = Object.keys(ITEM_OF).join(',');
 
 // stable across re-renders: the group's name, its label, or the year bar

@@ -292,7 +292,11 @@ export function mount(root, state, route) {
   let sumUi = { mode: 'all', month: String(today ?? '').slice(0, 7), dueAll: false, jobsAll: false }; // summary table, due and job list view; not part of the link
   let shown = regions(state, cur, prov, sumUi);
   const page = root.querySelector('.ov-page');
-  const $ = (id) => root.querySelector(id);
+  // the search box sits in the header row, after the tabs; it returns to nothing when the page closes
+  const searchBox = root.querySelector('#ov-search');
+  const slot = typeof document !== 'undefined' ? document.getElementById('hd-tools') : null;
+  if (slot && searchBox) slot.replaceChildren(searchBox);
+  const $ = (sel) => root.querySelector(sel) ?? (searchBox?.matches?.(sel) ? searchBox : searchBox?.querySelector?.(sel)) ?? null;
 
   const snap = takeReturn(buildHash('overview', cur));
   const ss = session();
@@ -476,7 +480,7 @@ export function mount(root, state, route) {
   addEventListener('resize', onResize);
   document.addEventListener('keydown', onKey);
   q?.addEventListener('input', onInput);
-  unbind = () => { root.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
+  unbind = () => { if (slot && searchBox?.parentNode === slot) slot.replaceChildren(); root.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
   saveReturn = () => {
     try {
       ss?.setItem(RETURN_KEY, JSON.stringify({ key: buildHash('overview', cur), at: Date.now(), y: scrollY,
