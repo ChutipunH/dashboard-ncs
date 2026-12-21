@@ -19,6 +19,34 @@ const staged = (rows, today) => live(rows).map((row) => ({ row, s: jobStage(row,
 const LEVEL_WORD = { ok: 'ทันเวลา', warn: 'ควรเร่ง', late: 'ล่าช้า' };
 const byUrgency = (a, b) => stageOrder(a.s, b.s) || String(a.row.branchName).localeCompare(String(b.row.branchName), 'th');
 
+// Sorting the job tables. A column header picks the order, pressed again it flips; without a pick the list
+// is most urgent first. Jobs with nothing to sort by (no date, no money, finished for กำหนดจ่ายไฟ) always
+// sink to the bottom, and ties keep the urgency order. The pick travels in the link with khet and step.
+const SORT = {
+  name: { label: 'สาขา', dir: 'asc', key: ({ row }) => row.branchName || null },
+  place: { label: 'กฟฟ.', short: 'เขต', dir: 'asc', key: ({ row }, short) => (short ? row.khet : row.responsiblePea) || null },
+  ref: { label: 'ได้รับหนังสือ', dir: 'asc', key: ({ row }) => row.refDate || null },
+  stage: { label: 'ขั้นตอนตอนนี้', dir: 'asc', key: ({ s }) => STAGE_STEP[s.step] || null },
+  wait: { label: 'ค้างขั้นนี้มาแล้ว', dir: 'desc', key: ({ s }) => (['invoice', 'pay', 'power'].includes(s.step) ? s.days : null) },
+  value: { label: 'มูลค่างาน', dir: 'desc', key: ({ row }) => (row.total > 0 ? row.total : null) },
+  due: { label: 'กำหนดจ่ายไฟ', dir: 'asc', key: ({ row }) => (row.actualCompletionDate ? null : row.targetDate || null) },
+};
+const sortLabel = (key, short) => (short && SORT[key].short) || SORT[key].label;
+const dirOf = (v) => (SORT[v.sort] ? v.dir || SORT[v.sort].dir : null);
+export function sortJobs(list, sort, dir, short = false) {
+  const def = SORT[sort];
+  if (!def) return [...list].sort(byUrgency);
+  const sign = (dir || def.dir) === 'desc' ? -1 : 1;
+  const cmp = (x, y) => (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'th', { numeric: true }));
+  return [...list].sort((a, b) => {
+    const x = def.key(a, short) ?? null, y = def.key(b, short) ?? null;
+    if (x === null || y === null) return x === y ? byUrgency(a, b) : x === null ? 1 : -1;
+    return cmp(x, y) * sign || byUrgency(a, b);
+  });
+}
+// the link state every link on the page keeps: khet, step and the sort
+const keep = (v, over = {}) => ({ khet: v.khet || undefined, step: v.step || undefined, sort: v.sort, dir: v.dir, ...over });
+
 // counts per step, and how many of them are past their line
 function stageCounts(list) {
   const c = { invoice: 0, pay: 0, power: 0, powered: 0, unknown: 0, late: 0, invoiceLate: 0, payLate: 0, powerLate: 0, powerWarn: 0 };
@@ -31,13 +59,13 @@ function stageCounts(list) {
 }
 
 // the khet menu: every khet always listed, its job count and a thin status bar (a picked step stays picked)
-export function railTpl(rows, sel, step = '') {
+export function railTpl(rows, sel, step = '', sort = {}) {
   const item = (k, label, list) => {
     const act = live(list);
     const c = countByGroup(act);
     const bar = act.length ? SHOWN.filter((g) => c[g]).map((g) => html`<i style="flex:${c[g]};background:${GROUP_COLOR[g]}"></i>`) : '';
     const on = (sel || '') === (k || '');
-    return html`<a class="tk-k${on ? ' on' : ''}${act.length ? '' : ' z'}" href="${buildHash('track', { khet: k || undefined, step })}"${on ? raw(' aria-current="page"') : ''}>
+    return html`<a class="tk-k${on ? ' on' : ''}${act.length ? '' : ' z'}" href="${buildHash('track', { khet: k || undefined, step, sort: sort.sort, dir: sort.dir })}"${on ? raw(' aria-current="page"') : ''}>
       <span class="tk-kn">${label}</span><b>${act.length}</b><span class="tk-kbar">${bar}</span></a>`;
   };
   // khet codes outside the 12 follow (as on the summary table), then jobs with no khet
@@ -48,7 +76,7 @@ export function railTpl(rows, sel, step = '') {
 
 // the four step cards double as the filter: picking one keeps only that step's jobs, picking it again
 // shows them all. The choice travels in the link, so a link sent to the field team opens the same view.
-function cards(list, rows, khet = '', step = '') {
+function cards(list, rows, khet = '', step = '', sort = {}) {
   const c = stageCounts(list);
   const m = revenueByMoney(rows);
   const L = STAGE_LIMITS;
@@ -59,7 +87,7 @@ function cards(list, rows, khet = '', step = '') {
     : none;
   const card = (st, body, extra = '') => {
     const on = step === st;
-    return html`<a class="tk-card${extra}${on ? ' on' : ''}" href="${buildHash('track', { khet: khet || undefined, step: on ? undefined : st })}"${on ? raw(' aria-current="true"') : ''} title="${on ? 'กดอีกครั้งเพื่อดูทุกขั้น' : `ดูเฉพาะ${STAGE_LABEL[st]}`}"><span>${STAGE_LABEL[st]}</span><b>${c[st]}</b>${body}</a>`;
+    return html`<a class="tk-card${extra}${on ? ' on' : ''}" href="${buildHash('track', { khet: khet || undefined, step: on ? undefined : st, sort: sort.sort, dir: sort.dir })}"${on ? raw(' aria-current="true"') : ''} title="${on ? 'กดอีกครั้งเพื่อดูทุกขั้น' : `ดูเฉพาะ${STAGE_LABEL[st]}`}"><span>${STAGE_LABEL[st]}</span><b>${c[st]}</b>${body}</a>`;
   };
   return html`<nav class="tk-cards${step ? ' picked' : ''}" aria-label="กรองตามขั้นตอน">
     ${card('invoice', late(c.invoiceLate, 'invoice'))}
@@ -127,26 +155,41 @@ function jobRows(list, short, today) {
     <td class="l due">${dueCell(r, s, today)}</td></tr>`);
 }
 
-const jobHead = (short) => html`<thead><tr><th>#</th><th class="l">สาขา</th><th class="l">${short ? 'เขต' : 'กฟฟ.'}</th><th>ได้รับหนังสือ</th><th class="l">ขั้นตอนตอนนี้</th><th>ค้างขั้นนี้มาแล้ว</th>${short ? '' : html`<th>Y1 Y2 Y3</th><th class="r">มูลค่างาน</th>`}<th class="l">กำหนดจ่ายไฟ</th></tr></thead>`;
+// a header that sorts: the arrow shows the order in force, ↕ that the column can be sorted
+function sortTh(key, cls, short, v) {
+  const on = v.sort === key, d = on ? dirOf(v) : null;
+  const next = on ? (d === 'asc' ? 'desc' : 'asc') : SORT[key].dir;
+  const label = sortLabel(key, short);
+  return html`<th class="${cls}" aria-sort="${on ? (d === 'asc' ? 'ascending' : 'descending') : 'none'}"><a class="tk-sort${on ? ' on' : ''}" href="${buildHash('track', keep(v, { sort: key, dir: next }))}" title="เรียงตาม${label}">${label}<i aria-hidden="true">${on ? (d === 'asc' ? '↑' : '↓') : '↕'}</i></a></th>`;
+}
+const jobHead = (short, v = {}) => html`<thead><tr><th>#</th>${sortTh('name', 'l', short, v)}${sortTh('place', 'l', short, v)}${sortTh('ref', '', short, v)}${sortTh('stage', 'l', short, v)}${sortTh('wait', '', short, v)}${short ? '' : html`<th>Y1 Y2 Y3</th>${sortTh('value', 'r', short, v)}`}${sortTh('due', 'l', short, v)}</tr></thead>`;
 
 // what the heading says about the list: how many shown, and the way back to every step
-const countLine = (shown, all, khet, step) => (step
-  ? html`${shown} จาก ${all} งาน · เฉพาะ<b>${STAGE_LABEL[step]}</b> · <a class="tk-clear" href="${buildHash('track', { khet: khet || undefined })}">ดูทุกขั้น ×</a>`
-  : html`${all} งาน · เรียงจากงานที่ต้องเร่งที่สุด`);
+function countLine(shown, all, v, short = false) {
+  const head = v.step
+    ? html`${shown} จาก ${all} งาน · เฉพาะ<b>${STAGE_LABEL[v.step]}</b> · <a class="tk-clear" href="${buildHash('track', keep(v, { step: undefined }))}">ดูทุกขั้น ×</a>`
+    : html`${all} งาน`;
+  const order = SORT[v.sort]
+    ? html` · เรียงตาม<b>${sortLabel(v.sort, short)}</b> · <a class="tk-clear" href="${buildHash('track', keep(v, { sort: undefined, dir: undefined }))}">เรียงตามความเร่ง ×</a>`
+    : ' · เรียงจากงานที่ต้องเร่งที่สุด';
+  return html`${head}${order}`;
+}
 
-export function khetPanelTpl(state, khet, step = '') {
+export function khetPanelTpl(state, khet, step = '', sort = {}) {
+  const v = { khet, step, sort: sort.sort, dir: sort.dir };
   const rows = inKhet(state.rows, khet);
-  const list = staged(rows, state.today).sort(byUrgency);
-  const shown = step ? list.filter(({ s }) => s.step === step) : list;
-  return html`<header class="tk-head"><h1>ติดตามงาน · ${khet}</h1><span>${countLine(shown.length, list.length, khet, step)}</span></header>
-  ${cards(list, rows, khet, step)}
-  ${shown.length ? html`<table class="tk-t${shown.length > 20 ? ' dense' : ''}">${jobHead(false)}<tbody>${jobRows(shown, false, state.today)}</tbody></table>`
+  const list = staged(rows, state.today);
+  const shown = sortJobs(step ? list.filter(({ s }) => s.step === step) : list, v.sort, v.dir);
+  return html`<header class="tk-head"><h1>ติดตามงาน · ${khet}</h1><span>${countLine(shown.length, list.length, v)}</span></header>
+  ${cards(list, rows, khet, step, v)}
+  ${shown.length ? html`<table class="tk-t${shown.length > 20 ? ' dense' : ''}">${jobHead(false, v)}<tbody>${jobRows(shown, false, state.today)}</tbody></table>`
     : html`<div class="tk-empty">${step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}ในเขตนี้` : 'ยังไม่มีงานที่มีหนังสืออ้างอิงในเขตนี้'}</div>`}
   ${footTpl(rows.filter(isCancelled).length)}`;
 }
 
 const LIST_MAX = 16;
-export function allKhetsTpl(state, step = '') {
+export function allKhetsTpl(state, step = '', sort = {}) {
+  const v = { khet: '', step, sort: sort.sort, dir: sort.dir };
   const all = staged(state.rows, state.today);
   const khets = [...KHETS, ...new Set(state.rows.filter((r) => !KHETS.includes(r.khet)).map((r) => r.khet ?? NO_KHET))];
   const line = (k) => {
@@ -159,18 +202,17 @@ export function allKhetsTpl(state, step = '') {
   const cells = (l) => html`<td>${l.n}</td><td${raw(col('invoice'))}>${l.c.invoice}${tag(l.c.invoiceLate, 'late')}</td><td${raw(col('pay'))}>${l.c.pay}${tag(l.c.payLate, 'late')}</td>
     <td${raw(col('power'))}>${l.c.power}${tag(l.c.powerLate, 'late', 'เลยกำหนด')}${tag(l.c.powerWarn, 'warn')}</td><td${raw(col('powered'))}>${l.c.powered}</td>`;
   // right-hand list: the jobs to push, or with a step picked, every job at that step
-  const pick = step ? all.filter(({ s }) => s.step === step) : all.filter(({ s }) => s.level === 'late' || s.level === 'warn');
-  pick.sort(byUrgency);
+  const pick = sortJobs(step ? all.filter(({ s }) => s.step === step) : all.filter(({ s }) => s.level === 'late' || s.level === 'warn'), v.sort, v.dir, true);
   const title = step ? `งานขั้น${STAGE_LABEL[step]}` : 'งานที่ต้องเร่ง';
   const empty = step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}` : 'ไม่มีงานที่ล่าช้าหรือควรเร่ง';
-  return html`<header class="tk-head"><h1>ติดตามงาน · ทุกเขต</h1><span>${step ? countLine(pick.length, all.length, '', step) : html`${all.length} งาน`}</span></header>
-  ${cards(all, state.rows, '', step)}
+  return html`<header class="tk-head"><h1>ติดตามงาน · ทุกเขต</h1><span>${step || SORT[v.sort] ? countLine(pick.length, all.length, v, true) : html`${all.length} งาน`}</span></header>
+  ${cards(all, state.rows, '', step, v)}
   <div class="tk-split">
     <table class="tk-t tk-sum"><thead><tr><th class="l">เขต</th><th>งาน</th>${['invoice', 'pay', 'power', 'powered'].map((st) => html`<th${raw(col(st))}>${STAGE_LABEL[st]}</th>`)}</tr></thead>
-      <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', { khet: l.k, step })}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
+      <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', keep(v, { khet: l.k }))}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
       <tfoot><tr><th class="l">รวม</th>${cells({ n: all.length, c: stageCounts(all) })}</tr></tfoot></table>
     <section class="tk-urgent"><h2>${title} <span>${pick.length} งาน${pick.length > LIST_MAX ? ` · แสดง ${LIST_MAX} งานแรก เลือกเขตด้านซ้ายเพื่อดูครบ` : ''}</span></h2>
-      ${pick.length ? html`<table class="tk-t dense">${jobHead(true)}<tbody>${jobRows(pick.slice(0, LIST_MAX), true, state.today)}</tbody></table>`
+      ${pick.length ? html`<table class="tk-t dense">${jobHead(true, v)}<tbody>${jobRows(pick.slice(0, LIST_MAX), true, state.today)}</tbody></table>`
         : html`<div class="tk-empty">${empty}</div>`}</section>
   </div>
   ${footTpl(state.rows.filter(isCancelled).length)}`;
@@ -194,9 +236,10 @@ function footTpl(cancelled) {
 export function render(state, route) {
   const khet = route?.filters?.khet || '';
   const step = route?.filters?.step || '';
+  const sort = { sort: route?.filters?.sort, dir: route?.filters?.dir };
   return html`<div class="tk-page">
-  <aside class="tk-side">${railTpl(state.rows, khet, step)}</aside>
-  <div class="tk-main">${khet ? khetPanelTpl(state, khet, step) : allKhetsTpl(state, step)}</div>
+  <aside class="tk-side">${railTpl(state.rows, khet, step, sort)}</aside>
+  <div class="tk-main">${khet ? khetPanelTpl(state, khet, step, sort) : allKhetsTpl(state, step, sort)}</div>
   <p class="tk-narrow">หน้านี้ออกแบบสำหรับแคปหน้าจอจากจอคอม (แนวนอน)</p>
 </div>`;
 }

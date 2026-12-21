@@ -634,6 +634,12 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(8,24,29,.9);border-radius:12px;overflow:hidden}
 .tk-t th,.tk-t td{padding:5px 9px;text-align:center;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.06)}
 .tk-t thead th{font-size:12px;font-weight:600;color:#a9c9c5;background:#0e252b;padding-top:4px;padding-bottom:4px}
+/* sortable headers: the whole label is the button; ↕ faint until hovered, the order in force lit */
+.tk-sort{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:3px;border-radius:6px;padding:1px 4px;margin:-1px -4px}
+.tk-sort i{font-style:normal;font-size:11px;opacity:.35;transition:opacity .15s ease}
+.tk-sort:hover{color:#e9fffc;background:rgba(130,236,228,.08)}.tk-sort:hover i{opacity:.8}
+.tk-sort.on{color:var(--accent)}.tk-sort.on i{opacity:1}
+.tk-sort:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tk-t .l{text-align:left}.tk-t .r{text-align:right}
 .tk-t td.n{color:#7d9a97;width:26px}
 .tk-t td.nm a{color:#fff;text-decoration:none}

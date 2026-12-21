@@ -1,7 +1,7 @@
 // Filter state <-> URL hash, and filtering rows by khet / group / year / search text
 // (search matches branch name, branch code, the responsible PEA office, khet or reference letter;
 // spaces never matter and every word typed must match).
-import { rowGroup, NO_KHET, GROUPS, STAGE_FILTERS } from './rules.js';
+import { rowGroup, NO_KHET, GROUPS, STAGE_FILTERS, TRACK_SORTS } from './rules.js';
 
 const KEYS = ['khet', 'group', 'q', 'year'];
 
@@ -22,6 +22,10 @@ export function parseHash(hash) {
     const f = {};
     if (p.get('khet')) f.khet = p.get('khet');
     if (STAGE_FILTERS.includes(p.get('step'))) f.step = p.get('step');
+    if (TRACK_SORTS.includes(p.get('sort'))) {
+      f.sort = p.get('sort');
+      if (['asc', 'desc'].includes(p.get('dir'))) f.dir = p.get('dir');
+    }
     return { view: 'track', id: null, filters: f };
   }
   if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
@@ -44,6 +48,10 @@ export function buildHash(view, filters = {}, id = null) {
     const p = new URLSearchParams();
     if (filters?.khet) p.set('khet', filters.khet);
     if (STAGE_FILTERS.includes(filters?.step)) p.set('step', filters.step);
+    if (TRACK_SORTS.includes(filters?.sort)) {
+      p.set('sort', filters.sort);
+      if (['asc', 'desc'].includes(filters?.dir)) p.set('dir', filters.dir);
+    }
     const q = String(p);
     return '#/track' + (q ? '?' + q : '');
   }

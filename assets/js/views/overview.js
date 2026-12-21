@@ -144,11 +144,11 @@ export function statusDefs() {
 export function dueTpl(scoped, f = {}, today, open = false) {
   const b = dueBoard(scoped, today, { all: open });
   const counts = [b.overdue ? html`<span class="ov-tag over">เลยกำหนด ${tick('due.over', b.overdue)}</span>` : '', b.soon ? html`<span class="ov-tag">ใกล้ถึง ${tick('due.soon', b.soon)}</span>` : ''];
-  return html`<div class="ov-due-head"><h2 class="ov-h">กำหนดเสร็จงาน${kSuffix(f)}</h2>${b.total ? html`<span class="ov-due-sum">${counts}</span>` : ''}</div>
+  return html`<div class="ov-due-head"><h2 class="ov-h">กำหนดจ่ายไฟ${kSuffix(f)}</h2>${b.total ? html`<span class="ov-due-sum">${counts}</span>` : ''}</div>
   <p class="ov-due-note">งานที่ยังไม่เสร็จ · ใกล้ถึง คือภายใน 14 วัน</p>
   ${b.items.length
     ? b.items.map(({ row: r }) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span class="nm"><b>${r.branchName}</b><small>${[!f.khet && r.khet, r.responsiblePea, `กำหนด ${thaiDate(r.targetDate)}`].filter(Boolean).join(' · ')}</small></span>${dueTag(r, today)}</a>`)
-    : html`<div class="lbl">ไม่มีงานที่เลยหรือใกล้กำหนดเสร็จ</div>`}
+    : html`<div class="lbl">ไม่มีงานที่เลยหรือใกล้กำหนดจ่ายไฟ</div>`}
   ${b.total > 5 ? html`<button type="button" class="ov-due-more" data-dueall aria-expanded="${open ? 'true' : 'false'}">${open ? 'ย่อรายการ' : `ดูทั้งหมด (${b.total})`}</button>` : ''}`;
 }
 

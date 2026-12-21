@@ -6,7 +6,7 @@ import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, buildHash } from '../assets/js/filters.js';
 import { KHETS, isCancelled, jobStage, stageOrder, revenueByMoney } from '../assets/js/rules.js';
 import { baht } from '../assets/js/format.js';
-import track, { railTpl, khetPanelTpl, allKhetsTpl } from '../assets/js/views/track.js';
+import track, { railTpl, khetPanelTpl, allKhetsTpl, sortJobs } from '../assets/js/views/track.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const T = '2026-12-19';
@@ -49,7 +49,7 @@ test('step, days in the step and the due date sit in their own columns', () => {
   const out = String(khetPanelTpl({ ...state, rows: [r] }, 'กฟน.1'));
   assert.match(out, /<b>รอออกใบแจ้งหนี้<\/b>/);
   assert.match(out, /<td class="wait"><em class="tk-pill lv-late">48 วัน<\/em><\/td>/);
-  assert.match(out, /<th>ค้างขั้นนี้มาแล้ว<\/th>/);
+  assert.match(out, /title="เรียงตามค้างขั้นนี้มาแล้ว">ค้างขั้นนี้มาแล้ว<i/);
   assert.doesNotMatch(out, /<th>จ่ายไฟ<\/th>/, 'the power-on column is gone; the step says it');
   assert.match(out, /<svg viewBox/, 'Y1–Y3 circles carry an icon');
   assert.match(out, /<i class="now"><\/i>/);
@@ -128,4 +128,39 @@ test('step filter on ทุกเขต: the right-hand list becomes every job a
   const out = String(allKhetsTpl(state, 'powered'));
   assert.match(out, /<h2>งานขั้นจ่ายไฟแล้ว <span>\d+ งาน/);
   assert.match(out, /<th class="on">จ่ายไฟแล้ว<\/th>/);
+});
+
+test('the sort travels in the link, only with a known column and direction', () => {
+  assert.deepEqual(parseHash('#/track?khet=กฟน.1&sort=due&dir=desc').filters, { khet: 'กฟน.1', sort: 'due', dir: 'desc' });
+  assert.deepEqual(parseHash('#/track?sort=bogus&dir=desc').filters, {});
+  assert.deepEqual(parseHash('#/track?sort=value&dir=up').filters, { sort: 'value' });
+  assert.equal(buildHash('track', { step: 'pay', sort: 'wait', dir: 'asc' }), '#/track?step=pay&sort=wait&dir=asc');
+  assert.equal(buildHash('track', { dir: 'asc' }), '#/track', 'a direction alone means nothing');
+});
+
+test('sortJobs: by a column either way, missing values last, ties in urgency order', () => {
+  const job = (id, o = {}) => ({ row: { id, branchName: id, total: 0, ...o.row }, s: { step: 'invoice', level: 'ok', days: 1, ...o.s } });
+  const list = [job('a', { row: { total: 300 } }), job('b', { row: { total: 100 } }), job('c'), job('d', { row: { total: 200 } })];
+  assert.deepEqual(sortJobs(list, 'value').map((x) => x.row.id), ['a', 'd', 'b', 'c'], 'money: largest first by default');
+  assert.deepEqual(sortJobs(list, 'value', 'asc').map((x) => x.row.id), ['b', 'd', 'a', 'c'], 'no money stays last either way');
+  const due = [job('x', { row: { targetDate: '2027-03-01' } }), job('y', { row: { targetDate: '2027-01-01', actualCompletionDate: '2026-12-01' } }), job('z', { row: { targetDate: '2027-02-01' } })];
+  assert.deepEqual(sortJobs(due, 'due').map((x) => x.row.id), ['z', 'x', 'y'], 'soonest first; finished jobs sink');
+  assert.deepEqual(sortJobs(list, null).map((x) => x.row.id), sortJobs(list, 'nope').map((x) => x.row.id), 'no pick = urgency');
+  assert.equal(list[0].row.id, 'a', 'the input is left as it was');
+});
+
+test('headers sort and flip, the heading says so with a way back, and links keep the sort', () => {
+  const plainOut = String(khetPanelTpl(state, K, ''));
+  assert.match(plainOut, /aria-sort="none"><a class="tk-sort" href="#\/track\?khet=[^"]*&amp;sort=due&amp;dir=asc"/);
+  assert.match(plainOut, /เรียงจากงานที่ต้องเร่งที่สุด/);
+  const out = String(khetPanelTpl(state, K, 'pay', { sort: 'due' }));
+  assert.match(out, /aria-sort="ascending"><a class="tk-sort on" href="[^"]*sort=due&amp;dir=desc"[^>]*>กำหนดจ่ายไฟ<i aria-hidden="true">↑<\/i>/);
+  assert.match(out, /เรียงตาม<b>กำหนดจ่ายไฟ<\/b> · <a class="tk-clear" href="#\/track\?khet=[^"&]*&amp;step=pay">เรียงตามความเร่ง ×<\/a>/);
+  assert.match(out, /<a class="tk-clear" href="#\/track\?khet=[^"&]*&amp;sort=due">ดูทุกขั้น ×<\/a>/, 'clearing the step keeps the sort');
+  assert.match(out, /class="tk-card[^"]*" href="[^"]*sort=due"/, 'the step cards keep the sort');
+  const rail = String(railTpl(rows, K, '', { sort: 'value', dir: 'asc' }));
+  assert.match(rail, /href="#\/track\?khet=[^"]*&amp;sort=value&amp;dir=asc"/);
+  const all = String(allKhetsTpl(state, '', { sort: 'place' }));
+  assert.match(all, />เขต<i aria-hidden="true">↑<\/i>/, 'the all-khets list sorts by khet');
+  assert.match(all, /เรียงตาม<b>เขต<\/b>/);
 });

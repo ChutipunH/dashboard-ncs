@@ -20,7 +20,7 @@ test('overview basics', () => {
   // unbilled money is not drawn on the revenue card (owner, 2026-12-20); only the note names it
   const rev = out.match(/<section class="card ov-rev[\s\S]*?<\/section>/)[0].replace(/<p class="ov-revnote">[\s\S]*?<\/p>/, '');
   assert.doesNotMatch(rev, /ยังไม่ออกใบแจ้งหนี้|ยังไม่ออกบิล|#ff9ab8|#8fa8ff/);
-  assert.match(out, /aria-labelledby="ov-kh-t"/); assert.match(out, /id="ov-kh-t">จำนวนงานแยกตามเขต</); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /กำหนดเสร็จงาน/);
+  assert.match(out, /aria-labelledby="ov-kh-t"/); assert.match(out, /id="ov-kh-t">จำนวนงานแยกตามเขต</); assert.doesNotMatch(out, /ปริมาณงานแยกเขต \(สาขา\)<\/h2>/); assert.match(out, /กำหนดจ่ายไฟ/);
   assert.match(out, /<button[^>]*data-group="pending"/);
   assert.ok(!out.includes('<b>&"'));
   assert.ok(!/NaN|undefined/.test(out));
@@ -37,7 +37,7 @@ test('overview khet filter', () => {
 test('overview empty state has no NaN', () => {
   const out = String(render({ ...state, rows: [] }, route()));
   assert.ok(!/NaN|undefined/.test(out));
-  assert.match(out, /ไม่มีงานที่เลยหรือใกล้กำหนดเสร็จ/);
+  assert.match(out, /ไม่มีงานที่เลยหรือใกล้กำหนดจ่ายไฟ/);
 });
 
 test('overview upcoming tags and escaping', () => {
@@ -132,7 +132,7 @@ test('statusTpl status buttons with aria-pressed; dueTpl title follows the khet'
   const out = String(statusTpl(sc, { group: 'pending' }));
   assert.match(out, /<button[^>]*data-group="pending"[^>]*aria-pressed="true"/);
   assert.match(out, /<button[^>]*data-group="done"[^>]*aria-pressed="false"/);
-  assert.match(String(dueTpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /กำหนดเสร็จงาน · กฟต\.2/);
+  assert.match(String(dueTpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /กำหนดจ่ายไฟ · กฟต\.2/);
 });
 
 test('jobsTpl: empty until something is picked, khet list, links, q, escaping', () => {
