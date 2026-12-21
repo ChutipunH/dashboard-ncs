@@ -71,7 +71,8 @@ test('waiting for power-on: days since payment plain, days to the due date boxed
   assert.match(out, /ควรเร่ง 1 งาน/);
   const late = String(khetPanelTpl({ ...state, rows: [{ ...r, targetDate: '2026-12-16' }] }, 'กฟน.1'));
   assert.match(late, /<em class="tk-pill lv-late">เลย 3 วัน<\/em>/);
-  assert.match(late, /เลยกำหนดเสร็จ 1 งาน/);
+  assert.match(late, /เลยกำหนดจ่ายไฟ 1 งาน/);
+  assert.doesNotMatch(late, /กำหนดเสร็จ/);
 });
 
 test('urgency words: ทันเวลา / ควรเร่ง / ล่าช้า, never ใกล้ or เกินเกณฑ์', () => {

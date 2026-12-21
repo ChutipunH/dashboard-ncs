@@ -55,7 +55,7 @@ function cards(list, rows, khet = '', step = '') {
   const none = html`<em class="tk-mute">ไม่มีงาน${LEVEL_WORD.late}</em>`;
   const late = (n, step) => (n ? html`<em class="lv-late">${LEVEL_WORD.late} ${n} งาน</em> <em class="tk-mute">(ค้าง &gt;${L[step].late} วัน)</em>` : none);
   const power = c.powerLate || c.powerWarn
-    ? html`${c.powerLate ? html`<em class="lv-late">เลยกำหนดเสร็จ ${c.powerLate} งาน</em>` : ''}${c.powerLate && c.powerWarn ? ' · ' : ''}${c.powerWarn ? html`<em class="lv-warn">${LEVEL_WORD.warn} ${c.powerWarn} งาน</em> <em class="tk-mute">(อีก ≤${L.power.warn} วัน)</em>` : ''}`
+    ? html`${c.powerLate ? html`<em class="lv-late">เลยกำหนดจ่ายไฟ ${c.powerLate} งาน</em>` : ''}${c.powerLate && c.powerWarn ? ' · ' : ''}${c.powerWarn ? html`<em class="lv-warn">${LEVEL_WORD.warn} ${c.powerWarn} งาน</em> <em class="tk-mute">(อีก ≤${L.power.warn} วัน)</em>` : ''}`
     : none;
   const card = (st, body, extra = '') => {
     const on = step === st;
@@ -88,11 +88,11 @@ function waitCell(s) {
   return s.step === 'power' ? html`<span class="tk-plain">${s.days} วัน</span>` : html`<em class="tk-pill lv-${s.level}">${s.days} วัน</em>`;
 }
 
-// กำหนดเสร็จ: the date, then how far away it is. Boxed only while waiting for power-on, where it decides.
+// กำหนดจ่ายไฟ (the job's target date): the date, then how far away it is. Boxed only while waiting for power-on, where it decides.
 const leftText = (left) => (left < 0 ? `เลย ${-left} วัน` : left === 0 ? 'ถึงกำหนดวันนี้' : `อีก ${left} วัน`);
 function dueCell(row, s, today) {
   if (row.actualCompletionDate) return html`<span class="tk-ok">✓ เสร็จ ${thaiDate(row.actualCompletionDate)}</span>`;
-  if (!row.targetDate) return html`<span class="tk-mute">${s.step === 'power' ? 'ไม่มีกำหนดเสร็จ' : '–'}</span>`;
+  if (!row.targetDate) return html`<span class="tk-mute">${s.step === 'power' ? 'ไม่มีกำหนดจ่ายไฟ' : '–'}</span>`;
   const date = html`<span class="tk-date">${thaiDate(row.targetDate)}</span>`;
   if (s.step === 'powered') return date;
   const left = s.step === 'power' ? s.left : daysTo(row.targetDate, today);
@@ -127,7 +127,7 @@ function jobRows(list, short, today) {
     <td class="l due">${dueCell(r, s, today)}</td></tr>`);
 }
 
-const jobHead = (short) => html`<thead><tr><th>#</th><th class="l">สาขา</th><th class="l">${short ? 'เขต' : 'กฟฟ.'}</th><th>ได้รับหนังสือ</th><th class="l">ขั้นตอนตอนนี้</th><th>ค้างขั้นนี้มาแล้ว</th>${short ? '' : html`<th>Y1 Y2 Y3</th><th class="r">มูลค่างาน</th>`}<th class="l">กำหนดเสร็จ</th></tr></thead>`;
+const jobHead = (short) => html`<thead><tr><th>#</th><th class="l">สาขา</th><th class="l">${short ? 'เขต' : 'กฟฟ.'}</th><th>ได้รับหนังสือ</th><th class="l">ขั้นตอนตอนนี้</th><th>ค้างขั้นนี้มาแล้ว</th>${short ? '' : html`<th>Y1 Y2 Y3</th><th class="r">มูลค่างาน</th>`}<th class="l">กำหนดจ่ายไฟ</th></tr></thead>`;
 
 // what the heading says about the list: how many shown, and the way back to every step
 const countLine = (shown, all, khet, step) => (step
@@ -185,7 +185,7 @@ function footTpl(cancelled) {
     : `${STAGE_LABEL.invoice} (นับจากวันได้รับหนังสือ): ${band(L.invoice)} · ${STAGE_LABEL.pay} (นับจากวันออกใบแจ้งหนี้): ${band(L.pay)}`;
   return html`<footer class="tk-foot">
     <span><i class="sw lv-ok"></i>${LEVEL_WORD.ok}</span><span><i class="sw lv-warn"></i>${LEVEL_WORD.warn}</span><span><i class="sw lv-late"></i>${LEVEL_WORD.late}</span>
-    <span class="tk-rule">${rule} · ${STAGE_LABEL.power}: ${LEVEL_WORD.warn}เมื่ออีกไม่เกิน ${L.power.warn} วันถึงกำหนดเสร็จ · ${LEVEL_WORD.late}เมื่อเลยกำหนด</span>
+    <span class="tk-rule">${rule} · ${STAGE_LABEL.power}: ${LEVEL_WORD.warn}เมื่ออีกไม่เกิน ${L.power.warn} วันถึงกำหนดจ่ายไฟ · ${LEVEL_WORD.late}เมื่อเลยกำหนด</span>
     <span class="tk-gap"></span>
     <span class="tk-legend">${dotTpl('collected')}ชำระแล้ว ${dotTpl('awaiting')}รอชำระ ${dotTpl('unbilled')}ยังไม่ออกใบแจ้งหนี้ ${dotTpl(null)}ไม่มียอด</span>
     <span>นับเฉพาะงานที่มีหนังสืออ้างอิง · ไม่รวมงานยกเลิก${cancelled ? ` (${cancelled} งาน)` : ''}</span></footer>`;
