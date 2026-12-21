@@ -57,7 +57,7 @@ function column(c, max, idx, total, sel, base) {
   </button>`;
 }
 
-const ORDER = { pending: 0, collecting: 1, done: 2, unknown: 3, cancelled: 4 };
+export const ORDER = { pending: 0, collecting: 1, done: 2, unknown: 3, cancelled: 4 };
 // rows in scope of the page: khet + year (status and search only narrow the job list)
 export function scopeRows(rows, f) {
   const scope = {};

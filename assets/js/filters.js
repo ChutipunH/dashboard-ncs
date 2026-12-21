@@ -17,6 +17,10 @@ export function parseHash(hash) {
     try { id = decodeURIComponent(path.slice(5)); } catch { id = path.slice(5); }
     return { view: 'detail', id, filters: {} };
   }
+  if (path === '/snap') {
+    const k = new URLSearchParams(query).get('khet');
+    return { view: 'snap', id: null, filters: k ? { khet: k } : {} };
+  }
   if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
 
   const p = new URLSearchParams(query);
@@ -33,6 +37,7 @@ export function parseHash(hash) {
 
 export function buildHash(view, filters = {}, id = null) {
   if (view === 'detail') return '#/job/' + encodeURIComponent(id ?? '');
+  if (view === 'snap') return '#/snap' + (filters?.khet ? '?' + new URLSearchParams({ khet: filters.khet }) : '');
   const p = new URLSearchParams();
   for (const k of KEYS) {
     const v = filters?.[k];
