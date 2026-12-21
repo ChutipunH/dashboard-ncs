@@ -56,9 +56,6 @@ let shownHash = null;
 // restart a CSS entrance animation (the fallback where view transitions are missing)
 const replay = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
-// a new sort on ติดตามงาน only reorders the rows: no panel animation for that
-const unsorted = (h) => String(h ?? '').replace(/[?&](sort|dir)=[^&]*/g, '');
-
 export function render() {
   const route = parseHash(location.hash);
   const next = views[route.view] ? route.view : 'overview';
@@ -67,9 +64,11 @@ export function render() {
   const ready = status === 'ready';
   if (ready) { shownView = next; shownHash = location.hash; }
   // another page, or (on ติดตามงาน) another khet or step card
+  // a sort or tick made in a column menu on ติดตามงาน only redraws the table: no panel animation
+  const quietNav = views[next]?.takeQuiet?.() ?? false;
   const kind = !ready || prev === null || reducedMotion() ? null
     : prev !== next ? (PAGE_ORDER[next] > PAGE_ORDER[prev] ? 'fwd' : 'back')
-      : next === 'track' && unsorted(prevHash) !== unsorted(location.hash) ? 'inpage' : null;
+      : next === 'track' && prevHash !== location.hash && !quietNav ? 'inpage' : null;
   if (!kind) { draw(route); return; }
   const root = document.documentElement;
   root.dataset.nav = kind;

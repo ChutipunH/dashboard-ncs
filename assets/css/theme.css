@@ -631,15 +631,37 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-money{margin:0;font-size:12.5px;color:#9fc0bc}
 .tk-money b{color:#e9fffc;font-weight:600}
 .lv-ok{color:#5cffd8}.lv-warn{color:#ffd27a}.lv-late{color:#ff8a9a;font-weight:600}.tk-mute{color:#7d9a97}.tk-ok{color:#5cffd8}
-.tk-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(8,24,29,.9);border-radius:12px;overflow:hidden}
+.tk-t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(8,24,29,.9);border-radius:12px}
+/* the header menus hang below the table edge, so the corners are rounded per cell instead of clipped */
+.tk-t thead tr:first-child>:first-child{border-top-left-radius:12px}.tk-t thead tr:first-child>:last-child{border-top-right-radius:12px}
+.tk-t>:last-child>tr:last-child>:first-child{border-bottom-left-radius:12px}.tk-t>:last-child>tr:last-child>:last-child{border-bottom-right-radius:12px}
 .tk-t th,.tk-t td{padding:5px 9px;text-align:center;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.06)}
 .tk-t thead th{font-size:12px;font-weight:600;color:#a9c9c5;background:#0e252b;padding-top:4px;padding-bottom:4px}
-/* sortable headers: the whole label is the button; ↕ faint until hovered, the order in force lit */
-.tk-sort{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:3px;border-radius:6px;padding:1px 4px;margin:-1px -4px}
+/* column headers open a menu (sort, and tick which values to keep), like a filter in Excel.
+   ▾ faint until hovered; the sort in force shows ↑ ↓ lit; a filter in force lights the label with a funnel */
+.tk-hm{position:relative;display:inline-block}
+.tk-sort{color:inherit;display:inline-flex;align-items:center;gap:3px;border-radius:6px;padding:1px 4px;margin:-1px -4px;cursor:pointer;list-style:none;user-select:none}
+.tk-sort::-webkit-details-marker{display:none}
 .tk-sort i{font-style:normal;font-size:11px;opacity:.35;transition:opacity .15s ease}
-.tk-sort:hover{color:#e9fffc;background:rgba(130,236,228,.08)}.tk-sort:hover i{opacity:.8}
-.tk-sort.on{color:var(--accent)}.tk-sort.on i{opacity:1}
+.tk-sort:hover,.tk-hm[open]>.tk-sort{color:#e9fffc;background:rgba(130,236,228,.1)}.tk-sort:hover i,.tk-hm[open]>.tk-sort i{opacity:.85}
+.tk-sort.on,.tk-sort.fil{color:var(--accent)}.tk-sort.on i{opacity:1}
+.tk-sort .fn{margin-left:1px}
 .tk-sort:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tk-menu{position:absolute;top:calc(100% + 7px);left:-10px;z-index:40;min-width:190px;max-height:min(62vh,440px);overflow:auto;padding:6px;
+  background:#0c2329;border:1px solid rgba(130,236,228,.3);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.55);text-align:left;font-size:12.5px;font-weight:400;color:#d8efec;white-space:nowrap}
+.tk-hm.end .tk-menu{left:auto;right:-10px}
+.tk-mh{font-size:11px;color:#7f9e9b;padding:4px 8px 3px}
+.tk-mi{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;color:#d8efec;text-decoration:none}
+.tk-mi:hover{background:rgba(130,236,228,.1);color:#fff}
+.tk-mi:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tk-mi small{margin-left:auto;padding-left:14px;color:#7f9e9b;font-variant-numeric:tabular-nums}
+.tk-mi .ck{width:12px;display:grid;place-items:center;color:var(--accent)}
+.tk-mi .bx{width:14px;height:14px;flex:none;display:grid;place-items:center;border:1.5px solid #6f8f8c;border-radius:4px;color:#061217}
+.tk-mi.on .bx{background:var(--accent);border-color:var(--accent)}
+.tk-mi.on:not(.chk){color:var(--accent)}
+.tk-menu hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:5px 2px}
+.tk-mnote{font-size:11.5px;color:#7f9e9b;padding:3px 8px 4px}
+.tk-none td{color:#9fc0bc;padding:18px 9px!important}
 .tk-t .l{text-align:left}.tk-t .r{text-align:right}
 .tk-t td.n{color:#7d9a97;width:26px}
 .tk-t td.nm a{color:#fff;text-decoration:none}

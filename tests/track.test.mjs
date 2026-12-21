@@ -6,7 +6,7 @@ import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, buildHash } from '../assets/js/filters.js';
 import { KHETS, isCancelled, jobStage, stageOrder, revenueByMoney } from '../assets/js/rules.js';
 import { baht } from '../assets/js/format.js';
-import track, { railTpl, khetPanelTpl, allKhetsTpl, sortJobs } from '../assets/js/views/track.js';
+import track, { railTpl, khetPanelTpl, allKhetsTpl, sortJobs, filterJobs } from '../assets/js/views/track.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
 const T = '2026-12-19';
@@ -49,7 +49,7 @@ test('step, days in the step and the due date sit in their own columns', () => {
   const out = String(khetPanelTpl({ ...state, rows: [r] }, 'กฟน.1'));
   assert.match(out, /<b>รอออกใบแจ้งหนี้<\/b>/);
   assert.match(out, /<td class="wait"><em class="tk-pill lv-late">48 วัน<\/em><\/td>/);
-  assert.match(out, /title="เรียงตามค้างขั้นนี้มาแล้ว">ค้างขั้นนี้มาแล้ว<i/);
+  assert.match(out, /title="เรียงหรือกรองตามค้างขั้นนี้มาแล้ว">ค้างขั้นนี้มาแล้ว<i/);
   assert.doesNotMatch(out, /<th>จ่ายไฟ<\/th>/, 'the power-on column is gone; the step says it');
   assert.match(out, /<svg viewBox/, 'Y1–Y3 circles carry an icon');
   assert.match(out, /<i class="now"><\/i>/);
@@ -149,18 +149,52 @@ test('sortJobs: by a column either way, missing values last, ties in urgency ord
   assert.equal(list[0].row.id, 'a', 'the input is left as it was');
 });
 
-test('headers sort and flip, the heading says so with a way back, and links keep the sort', () => {
+test('a header menu sorts either way, the heading says so with a way back, and links keep the sort', () => {
   const plainOut = String(khetPanelTpl(state, K, ''));
-  assert.match(plainOut, /aria-sort="none"><a class="tk-sort" href="#\/track\?khet=[^"]*&amp;sort=due&amp;dir=asc"/);
+  assert.match(plainOut, /<details class="tk-hm end" data-col="due">/);
+  assert.match(plainOut, /<a class="tk-mi" data-close href="#\/track\?khet=[^"]*&amp;sort=due&amp;dir=asc"><i class="ck"><\/i>ถึงกำหนดก่อน ขึ้นก่อน<\/a>/);
   assert.match(plainOut, /เรียงจากงานที่ต้องเร่งที่สุด/);
   const out = String(khetPanelTpl(state, K, 'pay', { sort: 'due' }));
-  assert.match(out, /aria-sort="ascending"><a class="tk-sort on" href="[^"]*sort=due&amp;dir=desc"[^>]*>กำหนดจ่ายไฟ<i aria-hidden="true">↑<\/i>/);
+  assert.match(out, /aria-sort="ascending"><details[^>]*data-col="due"><summary class="tk-sort on"[^>]*>กำหนดจ่ายไฟ<i aria-hidden="true">↑<\/i>/);
+  assert.match(out, /<a class="tk-mi on" data-close href="#\/track\?khet=[^"&]*&amp;step=pay"><i class="ck"><svg/, 'the order in force is ticked; picking it again goes back to urgency');
   assert.match(out, /เรียงตาม<b>กำหนดจ่ายไฟ<\/b> · <a class="tk-clear" href="#\/track\?khet=[^"&]*&amp;step=pay">เรียงตามความเร่ง ×<\/a>/);
   assert.match(out, /<a class="tk-clear" href="#\/track\?khet=[^"&]*&amp;sort=due">ดูทุกขั้น ×<\/a>/, 'clearing the step keeps the sort');
   assert.match(out, /class="tk-card[^"]*" href="[^"]*sort=due"/, 'the step cards keep the sort');
-  const rail = String(railTpl(rows, K, '', { sort: 'value', dir: 'asc' }));
-  assert.match(rail, /href="#\/track\?khet=[^"]*&amp;sort=value&amp;dir=asc"/);
+  const rail = String(railTpl(rows, K, '', { sort: 'value', dir: 'asc', lv: 'late' }));
+  assert.match(rail, /href="#\/track\?khet=[^"]*&amp;sort=value&amp;dir=asc&amp;lv=late"/);
   const all = String(allKhetsTpl(state, '', { sort: 'place' }));
   assert.match(all, />เขต<i aria-hidden="true">↑<\/i>/, 'the all-khets list sorts by khet');
   assert.match(all, /เรียงตาม<b>เขต<\/b>/);
+});
+
+test('column filters: tick values like Excel, counts per value, the heading names them, a way to clear', () => {
+  assert.deepEqual(parseHash('#/track?khet=กฟน.1&lv=late,warn&due=over&place=').filters, { khet: 'กฟน.1', lv: 'late,warn', due: 'over' });
+  assert.equal(buildHash('track', { val: 'no', y: 'awaiting,awaiting' }), '#/track?y=awaiting&val=no');
+  const job = (id, o = {}) => ({ row: { id, branchName: id, total: 0, responsiblePea: 'ก', ...o.row }, s: { step: 'invoice', level: 'ok', days: 1, ...o.s } });
+  const list = [job('a', { s: { level: 'late' } }), job('b', { row: { responsiblePea: 'ข' }, s: { level: 'warn' } }), job('c')];
+  assert.deepEqual(filterJobs(list, { lv: 'late,warn' }).map((j) => j.row.id), ['a', 'b']);
+  assert.deepEqual(filterJobs(list, { lv: 'late,warn', place: 'ข' }).map((j) => j.row.id), ['b'], 'every column must match');
+  assert.deepEqual(filterJobs(list, { lv: 'late', place: 'ข' }, {}, 'wait').map((j) => j.row.id), ['b'], 'a menu counts without its own filter');
+  const today = T;
+  const due = (d, extra = {}) => job(d ?? 'none', { row: { targetDate: d, ...extra } });
+  const ds = [due('2026-12-10'), due('2026-12-25'), due('2027-03-01'), due('2026-12-01', { actualCompletionDate: '2026-12-02' }), due(null)];
+  for (const [tag, id] of [['over', '2026-12-10'], ['soon', '2026-12-25'], ['later', '2027-03-01'], ['done', '2026-12-01'], ['none', 'none']]) {
+    assert.deepEqual(filterJobs(ds, { due: tag }, { today }).map((j) => j.row.id), [id], tag);
+  }
+
+  const v = { lv: 'late' };
+  const KL = 'กฟฟ.ตาก'; // one late job and one with nothing to count from, in the fixture
+  const out = String(khetPanelTpl(state, KL, '', v));
+  const all = String(khetPanelTpl(state, KL, ''));
+  const n = (s) => (s.match(/<tr class="lvr-/g) || []).length;
+  assert.ok(n(out) < n(all) && n(out) > 0);
+  assert.ok(!/class="lvr-(ok|warn|none)"/.test(out), 'only late rows stay');
+  assert.match(out, /กรอง<b>ค้างขั้นนี้มาแล้ว<\/b> · <a class="tk-clear" href="#\/track\?khet=[^"&]*">ล้างตัวกรอง ×<\/a>/);
+  assert.match(out, /<summary class="tk-sort fil"[^>]*>ค้างขั้นนี้มาแล้ว<svg class="fn"/, 'the filtered header wears a funnel');
+  assert.match(out, /<a class="tk-mi chk on" href="#\/track\?khet=[^"&]*"><i class="bx"><svg[^]*?<\/i>ล่าช้า<small>\d+<\/small>/, 'ticking the last value off clears the filter');
+  assert.match(out, /<a class="tk-mi chk" href="#\/track\?khet=[^"&]*"><i class="bx"><\/i>ไม่มีวันที่ให้นับ<small>1<\/small>/, 'ticking every value back is no filter at all');
+  assert.match(all, /<a class="tk-mi chk on" href="[^"]*lv=none"><i class="bx"><svg[^]*?<\/i>ล่าช้า<small>1<\/small>/, 'unfiltered: all ticked, unticking one keeps the rest');
+  const none = String(khetPanelTpl(state, KL, '', { place: 'ไม่มีแบบนี้' }));
+  assert.match(none, /ไม่มีงานที่ตรงกับตัวกรอง/);
+  assert.match(none, /<thead>/, 'the header and its menus stay, so the filter can be undone');
 });

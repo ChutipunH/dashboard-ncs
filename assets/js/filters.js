@@ -4,6 +4,12 @@
 import { rowGroup, NO_KHET, GROUPS, STAGE_FILTERS, TRACK_SORTS } from './rules.js';
 
 const KEYS = ['khet', 'group', 'q', 'year'];
+// ติดตามงาน column filters: each a comma list of the values ticked in that column's menu
+const TRACK_FILTERS = ['place', 'ref', 'lv', 'y', 'val', 'due'];
+const colList = (s) => {
+  const v = [...new Set(String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
+  return v.length ? v.join(',') : null;
+};
 
 export function parseHash(hash) {
   let h = String(hash ?? '');
@@ -26,6 +32,7 @@ export function parseHash(hash) {
       f.sort = p.get('sort');
       if (['asc', 'desc'].includes(p.get('dir'))) f.dir = p.get('dir');
     }
+    for (const k of TRACK_FILTERS) { const v = colList(p.get(k)); if (v) f[k] = v; }
     return { view: 'track', id: null, filters: f };
   }
   if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
@@ -52,6 +59,7 @@ export function buildHash(view, filters = {}, id = null) {
       p.set('sort', filters.sort);
       if (['asc', 'desc'].includes(filters?.dir)) p.set('dir', filters.dir);
     }
+    for (const k of TRACK_FILTERS) { const v = colList(filters?.[k]); if (v) p.set(k, v); }
     const q = String(p);
     return '#/track' + (q ? '?' + q : '');
   }
