@@ -327,9 +327,10 @@ export function mount(root, state, route) {
   const gEl = $('#ov-growth');
   if (gEl) growth = mountGrowth(gEl, () => ({ rows: scopeRows(state.rows, cur), khet: cur.khet || null }), today);
 
-  // the single path for every filter change. Picking a year, khet or status is a history entry, so
+  // the single path for every filter change; the page never scrolls on its own (owner, 2026-12-21). Picking a year, khet or status is a history entry, so
   // Back undoes it; typing a search only replaces the entry.
   const apply = (next, push) => {
+    const hold = holdPlace(anchorSel); anchorSel = null;
     const prev = cur;
     cur = next;
     history[push ? 'pushState' : 'replaceState'](null, '', buildHash('overview', cur));
@@ -339,11 +340,32 @@ export function mount(root, state, route) {
     if (prev.khet !== cur.khet) prov = null;
     if (prev.khet !== cur.khet || prev.group !== cur.group || prev.q !== cur.q) sumUi = { ...sumUi, jobsAll: false };
     paint();
-    if (push && hasJobs(cur) && (prev.khet !== cur.khet || prev.group !== cur.group)) revealJobs();
     if (prev.year !== cur.year || prev.group !== cur.group || prev.q !== cur.q) mapInst?.setRows(mapRows(state.rows, cur));
     if (prev.khet !== cur.khet) mapInst?.setKhet(cur.khet || null);
     if (prev.khet !== cur.khet || prev.year !== cur.year) growth?.update();
+    hold();
   };
+  // The job list sits at the top of the page, so a filter that opens, grows or closes it moves everything
+  // below. Keep the reader's place instead: the control they pressed (or the first card in view, once they
+  // are below the search box) stays where it was on screen.
+  let anchorSel = null;
+  const ANCHORS = ['.ov-mapcard', '.ov-rev', '.ov-khetcard', '.ov-statwrap', '.ov-duecard', '.ov-sum', '.ov-growth'];
+  function holdPlace(sel) {
+    if (typeof scrollBy !== 'function') return () => {};
+    let pick = sel && root.querySelector(sel) ? sel : null;
+    if (!pick) {
+      const top = $('#ov-search');
+      if (!top || top.getBoundingClientRect().bottom > 0) return () => {}; // at the top: let the list push in view
+      pick = ANCHORS.find((a) => { const el = root.querySelector(a); return el && el.getBoundingClientRect().bottom > 0; });
+      if (!pick) return () => {};
+    }
+    const y = root.querySelector(pick).getBoundingClientRect().top;
+    return () => {
+      const el = root.querySelector(pick);
+      const d = el ? el.getBoundingClientRect().top - y : 0;
+      if (Math.abs(d) >= 1) scrollBy({ top: d, behavior: 'instant' });
+    };
+  }
   const change = (c) => apply(nextFilters(cur, c), !('q' in c));
   const clear = (k) => {
     const next = { ...cur };
@@ -351,13 +373,6 @@ export function mount(root, state, route) {
     apply(overviewFilters(next), true);
     const qEl = $('#ov-q'); if (qEl && (k === 'q' || k === 'all')) qEl.value = '';
   };
-  // a khet or status picked lower down opens the list at the top of the page: bring it into view
-  function revealJobs() {
-    const box = $('#ov-jobs'), top = $('#ov-search');
-    if (!box || !top || typeof box.getBoundingClientRect !== 'function') return;
-    const r = box.getBoundingClientRect();
-    if (r.top < 0 || r.top > innerHeight * 0.7) top.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-  }
   // write only the regions whose markup changed
   function paint() {
     const next = regions(state, cur, prov, sumUi);
@@ -431,9 +446,9 @@ export function mount(root, state, route) {
       return;
     }
     const col = e.target.closest('.ov-col');
-    if (col && root.contains(col)) { if (!col.disabled) change({ khet: col.dataset.khet }); return; }
+    if (col && root.contains(col)) { if (!col.disabled) { anchorSel = `.ov-col[data-khet="${col.dataset.khet}"]`; change({ khet: col.dataset.khet }); } return; }
     const g = e.target.closest('[data-group]');
-    if (g && root.contains(g)) { change({ group: g.dataset.group }); return; }
+    if (g && root.contains(g)) { anchorSel = g.closest('#ov-status') ? `#ov-status [data-group="${g.dataset.group}"]` : null; change({ group: g.dataset.group }); return; }
     const nav = e.target.closest('[data-jobnav]');
     if (nav && root.contains(nav)) {
       const grid = root.querySelector('.ov-jobs-grid');
@@ -441,7 +456,7 @@ export function mount(root, state, route) {
       return;
     }
     const sk = e.target.closest('[data-sumkhet]');
-    if (sk && root.contains(sk)) { change({ khet: sk.dataset.sumkhet }); return; }
+    if (sk && root.contains(sk)) { anchorSel = `[data-sumkhet="${sk.dataset.sumkhet}"]`; change({ khet: sk.dataset.sumkhet }); return; }
     const cl = e.target.closest('[data-clear]');
     if (cl && root.contains(cl)) {
       clear(cl.dataset.clear);
