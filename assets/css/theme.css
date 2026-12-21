@@ -565,16 +565,17 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 }
 
 /* ===== header row: logo + title | folder tabs on the bottom line | the page's tools (overview: search) ===== */
-.hd{display:flex;align-items:flex-end;gap:8px 22px;border-bottom:1px solid rgba(130,236,228,.28)}
+.hd{display:flex;align-items:flex-end;gap:8px 22px;border-bottom:1px solid rgba(130,236,228,.5)}
 .hd-top{display:contents}
 .hd .brand{padding-bottom:10px}
 .hd-tools{flex:1;min-width:0;display:flex;justify-content:flex-end;align-self:center;padding-bottom:2px}
 .hd-tools .ov-search{width:100%;max-width:620px}
 .hd-tools .ov-q{padding:10px 42px 10px 40px;font-size:14.5px;border-radius:12px}
 .tabs{display:flex;gap:2px;margin-bottom:-1px}
-.tabs a{padding:9px 22px 10px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;color:#9fc0bc;text-decoration:none;font-size:14.5px;font-weight:500;white-space:nowrap}
-.tabs a:not(.on):hover{color:#fff;background:rgba(130,236,228,.06)}
-.tabs a.on{color:#fff;font-weight:600;background:#071419;border-color:rgba(130,236,228,.28)}
+.tabs a{padding:9px 22px 10px;border:1px solid rgba(130,236,228,.12);border-bottom:0;border-radius:10px 10px 0 0;color:#7f9e9b;background:rgba(3,12,16,.35);text-decoration:none;font-size:14.5px;font-weight:500;white-space:nowrap}
+.tabs a:not(.on):hover{color:#e9fffc;background:rgba(130,236,228,.08)}
+/* the open page: a lit folder tab, accent bar on top, joined to the page below (it covers the line) */
+.tabs a.on{color:var(--accent);font-weight:700;background:#0b2629;border-color:rgba(130,236,228,.5);box-shadow:inset 0 3px 0 var(--accent)}
 .tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 @media (pointer:coarse){.tabs a{padding:12px 22px}}
 /* narrow screens: logo, then the search, then the tabs sitting on the line above the page */
