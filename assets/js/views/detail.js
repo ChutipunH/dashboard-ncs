@@ -15,8 +15,8 @@ const powered = (v) => v === 'จ่ายไฟแล้ว' || /^\d{4}-\d{2}-\
 // the same tag as the overview's due list, so a job opened from there says why it was listed
 function dueTag(row, today) {
   const { kind, days } = today ? dueInfo(row, today) : { kind: null };
-  if (kind === 'overdue') return html`<span class="ov-tag over">เลยกำหนดเสร็จ ${-days} วัน</span>`;
-  if (kind === 'soon') return html`<span class="ov-tag">กำหนดเสร็จ${days === 0 ? 'วันนี้' : `ในอีก ${days} วัน`}</span>`;
+  if (kind === 'overdue') return html`<span class="ov-tag over">เลยกำหนดจ่ายไฟ ${-days} วัน</span>`;
+  if (kind === 'soon') return html`<span class="ov-tag">กำหนดจ่ายไฟ${days === 0 ? 'วันนี้' : `ในอีก ${days} วัน`}</span>`;
   return '';
 }
 
@@ -39,7 +39,7 @@ export function render(state, route) {
   const steps = [
     ['เริ่มงาน', dateOr(row.startDate), row.startDate ? 'done' : ''],
     ['จ่ายไฟ', textOrDate(row.powerOn), powered(row.powerOn) ? 'done' : ''],
-    ['กำหนดเสร็จ', dateOr(row.targetDate), row.actualCompletionDate ? 'done' : due.kind === 'overdue' ? 'late' : ''],
+    ['กำหนดจ่ายไฟ', dateOr(row.targetDate), row.actualCompletionDate ? 'done' : due.kind === 'overdue' ? 'late' : ''],
     ['เสร็จจริง', dateOr(row.actualCompletionDate), row.actualCompletionDate ? 'done' : ''],
   ];
   const items = itemsOf(row);

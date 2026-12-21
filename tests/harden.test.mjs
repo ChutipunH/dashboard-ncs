@@ -59,8 +59,8 @@ test('job page: value and status by the name, overdue said, progress dots, empty
   const d = String(detailView.render(state, parseHash('#/job/' + encodeURIComponent(r.id))));
   assert.match(d, /<h2>[^<]*<span class="badge st-/);
   assert.match(d, /class="dt-total"><span class="lbl">มูลค่างาน<\/span><b>฿/);
-  assert.match(d, /class="ov-tag over">เลยกำหนดเสร็จ \d+ วัน/);
-  assert.match(d, /<li class="late"><i><\/i><span class="lbl">กำหนดเสร็จ/);
+  assert.match(d, /class="ov-tag over">เลยกำหนดจ่ายไฟ \d+ วัน/);
+  assert.match(d, /<li class="late"><i><\/i><span class="lbl">กำหนดจ่ายไฟ/);
   assert.match(d, /<li class="done"><i><\/i><span class="lbl">เริ่มงาน/);
   assert.match(d, /<li class=""><i><\/i><span class="lbl">เสร็จจริง/);
   assert.match(d, /วันย้ายเข้า \(Move-In\)/);
