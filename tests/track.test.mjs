@@ -191,7 +191,14 @@ test('column filters: tick values like Excel, counts per value, the heading name
   assert.ok(!/class="lvr-(ok|warn|none)"/.test(out), 'only late rows stay');
   assert.match(out, /กรอง<b>ค้างขั้นนี้มาแล้ว<\/b> · <a class="tk-clear" href="#\/track\?khet=[^"&]*">ล้างตัวกรอง ×<\/a>/);
   assert.match(out, /<summary class="tk-sort fil"[^>]*>ค้างขั้นนี้มาแล้ว<svg class="fn"/, 'the filtered header wears a funnel');
-  assert.match(out, /<a class="tk-mi chk on" href="#\/track\?khet=[^"&]*"><i class="bx"><svg[^]*?<\/i>ล่าช้า<small>\d+<\/small>/, 'ticking the last value off clears the filter');
+  assert.match(out, /<a class="tk-mi chk on" href="#\/track\?khet=[^"&]*&amp;lv=-"><i class="bx"><svg[^]*?<\/i>ล่าช้า<small>\d+<\/small>/, 'ticking the last value off leaves nothing ticked');
+  // ทั้งหมด as in Excel: all ticked → untick all; some or none ticked → tick all
+  assert.match(all, /<a class="tk-mi chk on" href="#\/track\?khet=[^"&]*&amp;lv=-" title="เอาติ๊กออกทั้งหมด">/);
+  assert.match(out, /<a class="tk-mi chk some" href="#\/track\?khet=[^"&]*" title="ติ๊กทั้งหมด">/);
+  const empty = String(khetPanelTpl(state, KL, '', { lv: '-' }));
+  assert.match(empty, /ไม่มีงานที่ตรงกับตัวกรอง/, 'nothing ticked shows nothing');
+  assert.match(empty, /<a class="tk-mi chk" href="#\/track\?khet=[^"&]*" title="ติ๊กทั้งหมด"><i class="bx"><\/i>ทั้งหมด/);
+  assert.match(empty, /<a class="tk-mi chk" href="#\/track\?khet=[^"&]*&amp;lv=late"><i class="bx"><\/i>ล่าช้า/, 'from nothing, a tick picks just that one');
   assert.match(out, /<a class="tk-mi chk" href="#\/track\?khet=[^"&]*"><i class="bx"><\/i>ไม่มีวันที่ให้นับ<small>1<\/small>/, 'ticking every value back is no filter at all');
   assert.match(all, /<a class="tk-mi chk on" href="[^"]*lv=none"><i class="bx"><svg[^]*?<\/i>ล่าช้า<small>1<\/small>/, 'unfiltered: all ticked, unticking one keeps the rest');
   const none = String(khetPanelTpl(state, KL, '', { place: 'ไม่มีแบบนี้' }));

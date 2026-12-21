@@ -196,6 +196,9 @@ function jobRows(list, short, today) {
 
 // a header and its menu. The label shows the sort in force (↑ ↓) and, lit with a funnel, a filter in force.
 const CHECK = raw('<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 6.3l2.2 2.2 4.8-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+const DASH = raw('<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 6h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>');
+// a column with every value unticked: nothing passes (the link carries it as '-')
+const NONE = '-';
 const FUNNEL = raw('<svg class="fn" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M1.5 2h9L7 6.4V10L5 9V6.4z" fill="currentColor"/></svg>');
 function headTh(key, cls, v, base, ctx) {
   const c = COLS[key];
@@ -211,17 +214,19 @@ function headTh(key, cls, v, base, ctx) {
     const pool = filterJobs(base, v, ctx, key);
     const count = new Map();
     for (const j of pool) for (const t of new Set(c.tags(j, ctx))) count.set(t, (count.get(t) || 0) + 1);
-    const found = c.fixed ? c.fixed.filter((o) => count.has(o) || pick.includes(o))
-      : [...new Set([...count.keys(), ...pick])].sort((x, y) => (x === 'none') - (y === 'none') || x.localeCompare(y, 'th', { numeric: true }));
-    const shownSet = pick.length ? pick : found;
-    const toggle = (o) => {
-      const next = shownSet.includes(o) ? shownSet.filter((x) => x !== o) : [...shownSet, o];
-      const all = !next.length || found.every((x) => next.includes(x));
-      return buildHash('track', keep(v, { [c.param]: all ? undefined : found.filter((x) => next.includes(x)).join(',') }));
-    };
+    const real = pick.filter((x) => x !== NONE);
+    const found = c.fixed ? c.fixed.filter((o) => count.has(o) || real.includes(o))
+      : [...new Set([...count.keys(), ...real])].sort((x, y) => (x === 'none') - (y === 'none') || x.localeCompare(y, 'th', { numeric: true }));
+    // ticked: everything when the column is not filtered, nothing after "ทั้งหมด" emptied it, else the list
+    const shownSet = pick.length ? real : found;
+    const as = (next) => (found.every((x) => next.includes(x)) ? undefined : next.length ? found.filter((x) => next.includes(x)).join(',') : NONE);
+    const toggle = (o) => buildHash('track', keep(v, { [c.param]: as(shownSet.includes(o) ? shownSet.filter((x) => x !== o) : [...shownSet, o]) }));
+    // "ทั้งหมด" as in Excel: all ticked → untick all (then tick just the ones wanted); otherwise tick all
+    const allOn = found.every((x) => shownSet.includes(x));
+    const someOn = !allOn && shownSet.length > 0;
     const name = c.name ?? ((o) => o);
     filterPart = html`${c.key ? html`<hr>` : ''}<div class="tk-mh">${c.head ?? 'แสดงเฉพาะ'}</div>
-      <a class="tk-mi chk${pick.length ? '' : ' on'}" href="${buildHash('track', keep(v, { [c.param]: undefined }))}"><i class="bx">${pick.length ? '' : CHECK}</i>ทั้งหมด</a>
+      <a class="tk-mi chk${allOn ? ' on' : someOn ? ' some' : ''}" href="${buildHash('track', keep(v, { [c.param]: allOn ? NONE : undefined }))}" title="${allOn ? 'เอาติ๊กออกทั้งหมด' : 'ติ๊กทั้งหมด'}"><i class="bx">${allOn ? CHECK : someOn ? DASH : ''}</i>ทั้งหมด</a>
       ${found.map((o) => { const tick = shownSet.includes(o); return html`<a class="tk-mi chk${tick ? ' on' : ''}" href="${toggle(o)}"><i class="bx">${tick ? CHECK : ''}</i>${name(o)}<small>${count.get(o) || 0}</small></a>`; })}`;
   }
   const note = c.note ? html`<hr><div class="tk-mnote">${c.note}</div>` : '';
