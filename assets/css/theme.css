@@ -74,7 +74,6 @@ select.chip option{color:#111;background:#fff}
 .ov-page{display:flex;flex-direction:column;gap:14px}
 .ov-page .card{margin-bottom:0}
 .ov-side{display:contents}
-.ov-stack{display:flex;flex-direction:column;gap:14px;min-width:0}
 .ov-statwrap,.ov-statbox{display:flex;flex-direction:column;gap:8px}
 .ov-h{margin:0 0 10px;font-size:14px;font-weight:600;opacity:.9}
 
@@ -238,10 +237,7 @@ select.chip option{color:#111;background:#fff}
   .ov-search{grid-column:1/-1}
   .ov-side{display:grid;gap:14px;align-content:start}
   .ov-mapbox{min-height:420px}
-  .ov-statwrap{align-self:start}
-  .ov-stack .ov-jobs{flex:1 1 0;min-height:300px;contain:size;display:flex;flex-direction:column}
-  .ov-stack #ov-jobsbody{flex:1;min-height:0;display:flex;flex-direction:column}
-  .ov-stack .ov-jobs-grid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
+  .ov-statwrap,.ov-duecard{align-self:start}
 }
 
 /* job list box */
@@ -260,23 +256,20 @@ button.ov-unknown{background:none;text-align:left}
 .ov-defs dd{margin:0;text-wrap:pretty}
 @media (max-width:560px){.ov-defs dl div{grid-template-columns:1fr;gap:0}}
 button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);background:rgba(130,236,228,.12)}
-/* search: first thing on the page; what it found is counted in the box, the list itself is under the status cards */
+.ov-jobs{grid-column:1/-1}
+/* search: first thing on the page; the job list opens right under it */
 .ov-search{position:relative;display:flex;align-items:center}
 .ov-qi{position:absolute;left:15px;z-index:1;color:#9fc0bc;pointer-events:none}
 .ov-q{width:100%;font:inherit;font-size:15px;color:#fff;background:rgba(3,12,16,.6);border:1px solid var(--line);border-radius:16px;padding:13px 44px 13px 42px;margin:0;
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .2s ease,box-shadow .2s ease}
 .ov-kbd{position:absolute;right:12px;z-index:1;display:none;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;font-family:inherit;font-size:12px;font-weight:600;line-height:1;color:#a9f3ec;
   border:1px solid rgba(130,236,228,.35);background:rgba(130,236,228,.08);pointer-events:none}
-.ov-qhit{position:absolute;right:38px;z-index:1;font:inherit;font-size:12px;font-weight:600;color:#04181a;background:var(--accent);border:0;border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-.ov-qhit[hidden]{display:none}
-.ov-qhit:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.ov-search:has(.ov-qhit:not([hidden])) .ov-q{padding-right:150px}
 @media (hover:hover) and (pointer:fine){.ov-kbd{display:grid}.ov-q:focus~.ov-kbd,.ov-q:not(:placeholder-shown)~.ov-kbd{display:none}}
 .ov-q::placeholder{color:#9fc0bc}
 .ov-q:focus{border-color:rgba(130,236,228,.6);box-shadow:0 0 0 3px rgba(130,236,228,.12)}
 .ov-jobs[hidden]{display:none}
 /* one column: search, jobs, map, money, status, due dates, khet chart, summary, growth */
-@media (max-width:899px){.ov-jobs.idle{display:none}.ov-duecard{order:1}.ov-khetcard{order:2}.ov-sum{order:3}.ov-growth{order:4}}
+@media (max-width:899px){.ov-duecard{order:1}.ov-khetcard{order:2}.ov-sum{order:3}.ov-growth{order:4}}
 /* khet summary table */
 .ov-sum{grid-column:1/-1}
 .ov-sum-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -311,15 +304,21 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .ov-jobs-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .ov-jobs-head .ov-h{font-size:16px;margin:0}
 .ov-jobs-sum{font-size:13px;opacity:.8}
-.ov-jobs-grid{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:2px;scrollbar-width:thin;scrollbar-color:rgba(130,236,228,.35) transparent}
-.ov-jobs-grid.more{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 40px),transparent)}
+.ov-jobs-grid{display:grid;gap:8px;margin-top:12px;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,3),auto);
+  grid-auto-columns:max(260px,calc((100% - 24px) / 4));overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;
+  scroll-padding:0 2px;padding:2px 2px 10px;scrollbar-width:thin;scrollbar-color:rgba(130,236,228,.35) transparent;transition:mask-size .2s}
+.ov-jobs-grid>*{scroll-snap-align:start}
+.ov-jobs-grid.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}
 .ov-jobs-grid:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:14px}
-.ov-job{display:grid;grid-template-columns:minmax(0,1fr) auto 104px;align-items:center;gap:10px;padding:7px 12px;border-radius:10px;border:1px solid rgba(130,236,228,.18);
+.ov-jobs-nav{display:flex;gap:6px;margin-left:auto}
+.ov-jobs-nav[hidden]{display:none}
+.ov-jobs-nav .btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:999px}
+.ov-jobs-nav .btn:disabled{opacity:.35;cursor:default;box-shadow:none}
+.ov-job{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-radius:14px;border:1px solid rgba(130,236,228,.18);
   background:rgba(3,12,16,.35);color:#fff;text-decoration:none;transition:background .2s,border-color .2s}
 .ov-job:hover,.ov-job:focus-visible{background:rgba(130,236,228,.08);border-color:var(--line)}
 .ov-job b{font-size:14px;font-weight:600}
 .ov-job small{font-size:12px;opacity:.7}
-.ov-job .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ov-job .amt{text-align:right;font-size:14px}
 .ov-job .amt.off,.dt-total .off{font-size:12px;font-weight:400;color:#8fb3b0}
 .ov-jobs-more{display:none;width:100%;margin-top:8px;padding:11px;border-radius:12px;border:1px solid rgba(130,236,228,.22);
@@ -327,7 +326,7 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .ov-near{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;font-size:13px}
 .ov-near span{color:#8fb3b0}
 .ov-near a{color:#a9f3ec;text-underline-offset:3px}
-.ov-job .badge{justify-self:end}
+.ov-job .badge{justify-self:end;align-self:start}
 .ov-jobhint{font-size:13px;color:#c4d6d4;padding:4px 2px}
 .ov-jobhint p{margin:10px 0}
 .ov-jobfixes{display:flex;gap:8px;flex-wrap:wrap}
@@ -338,13 +337,12 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .ov-fclear{padding:5px 10px;background:none;border:0;color:#a9f3ec;text-decoration:underline;text-underline-offset:3px}
 /* phone: the jobs read top to bottom, ten at a time */
 @media (max-width:560px){
-  .ov-job{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
-  .ov-job .nm{grid-column:1/-1;white-space:normal}
-  .ov-job .badge{justify-self:start}
+  .ov-jobs-grid{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:1fr;grid-auto-columns:auto;overflow:visible;scroll-snap-type:none;padding-bottom:2px}
   .ov-jobs-grid.more{-webkit-mask-image:none;mask-image:none}
   .ov-jobs-grid:not(.all)>.ov-job:nth-child(n+11){display:none}
   .ov-jobs-more{display:block}
 }
+@media (max-width:560px),(pointer:coarse){.ov-jobs-nav,.ov-jobs-nav[hidden]{display:none}}
 
 /* list + detail */
 .badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;white-space:nowrap;
@@ -558,6 +556,7 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
   .yearbar a.chip{position:relative;padding:8px 13px}
   .seg button{padding:9px 14px;position:relative}
   .seg button::after{content:"";position:absolute;inset:-4px 0}
+  .ov-jobs-nav .btn{width:44px;height:44px}
   .ov-fchip,.ov-fclear{min-height:44px}
   .ov-due{padding-top:10px;padding-bottom:10px}
   #ov-map .leaflet-bar a{width:44px;height:44px;line-height:44px}
