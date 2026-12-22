@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthsBetween, growthSeries, growthCompare, thaiMonth } from '../assets/js/growth.js';
-import { growthTpl } from '../assets/js/views/growth.js';
+import { growthTpl, smoothPath } from '../assets/js/views/growth.js';
 import { statusTpl } from '../assets/js/views/overview.js';
 
 const row = (o = {}) => ({
@@ -174,4 +174,40 @@ test('money mode with only undated collected งวด still shows the note', ()
   assert.match(out, /ยังไม่มีข้อมูล/);
   assert.match(out, /มี 1 งวดที่ชำระแล้วแต่ยังไม่มีวันที่ชำระ \(฿500\)/);
   assert.doesNotMatch(String(growthTpl(null, ui({ metric: 'money' }))), /g-note/);
+});
+
+test('monthly chart: bars by default, a line on request, months in the same places', () => {
+  const s = growthSeries(rows, 'count', '2026-12-19');
+  const bar = String(growthTpl(s, ui()));
+  const line = String(growthTpl(s, ui({ chart: 'line' })));
+  const chart1 = (out) => out.slice(out.indexOf('<div id="g-bar">'), out.indexOf('<div id="g-line">'));
+  assert.match(bar, /data-seg="chart"[^>]*>.*?data-v="bar" class="on" aria-pressed="true">แท่ง</s);
+  assert.match(chart1(bar), /<rect x=/, 'bars are drawn');
+  assert.doesNotMatch(chart1(line), /<rect x=/, 'no bars in line mode, only hit areas');
+  assert.match(chart1(line), /<path class="g-ln" d="M/);
+  assert.match(line, /data-v="line" class="on" aria-pressed="true">เส้น</);
+  const labels = (c) => [...c.matchAll(/<text class="axis(?: selm)?" x="([\d.]+)" y="\d+" text-anchor="middle">/g)].map((m) => m[1]);
+  assert.deepEqual(labels(chart1(line)), labels(chart1(bar)), 'month labels sit where the bars were');
+  assert.ok(!/NaN|undefined/.test(line));
+});
+
+test('running total chart: two lines, both named', () => {
+  const s = growthSeries(rows, 'count', '2026-12-19');
+  const out = String(growthTpl(s, ui()));
+  const chart2 = out.slice(out.indexOf('<div id="g-line">'));
+  assert.equal((chart2.match(/<path class="g-ln/g) || []).length, 2);
+  assert.match(out, /ยอดสะสมและยอดรายเดือน/);
+  assert.match(out, /class="g-key"><span><i[^>]*><\/i>สะสม<\/span><span><i[^>]*><\/i>รายเดือน/);
+});
+
+test('smoothPath: through the real points, never under the zero line, one point is fine', () => {
+  const pts = [[0, 100], [10, 100], [20, 20], [30, 100], [40, 60]]; // y 100 is the zero line
+  const d = smoothPath(pts);
+  assert.match(d, /^M0\.0 100\.0C/);
+  assert.match(d, /40\.0 60\.0$/);
+  const ys = [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => +m[2]);
+  assert.ok(Math.max(...ys) <= 100, 'no control point dips below 0');
+  assert.ok(Math.min(...ys) >= 20, 'no overshoot above the peak');
+  assert.equal(smoothPath([[5, 7]]), 'M5.0 7.0');
+  assert.equal(smoothPath([]), '');
 });
