@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeRows } from '../assets/js/data.js';
 import { parseHash, buildHash } from '../assets/js/filters.js';
-import { KHETS, isCancelled, jobStage, stageOrder, revenueByMoney } from '../assets/js/rules.js';
-import { baht } from '../assets/js/format.js';
+import { KHETS, isCancelled, jobStage, stageOrder } from '../assets/js/rules.js';
 import track, { railTpl, khetPanelTpl, allKhetsTpl, sortJobs, filterJobs } from '../assets/js/views/track.js';
 
 const rows = normalizeRows(JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8')));
@@ -30,7 +29,7 @@ test('khet menu: all khets always listed, khets outside the 12 too, the picked o
   assert.match(out, new RegExp(`class="tk-k on[^"]*" href="#/track\\?khet=[^"]+" aria-current="page">\\s*<span class="tk-kn">${esc(K)}`));
 });
 
-test('khet panel: every running job once, most urgent first, cancelled left out, money line matches', () => {
+test('khet panel: every running job once, most urgent first, cancelled left out', () => {
   const inK = rows.filter((r) => r.khet === K);
   const live = inK.filter((r) => !isCancelled(r));
   const out = String(khetPanelTpl(state, K, '', { done: '1' }));
@@ -39,7 +38,6 @@ test('khet panel: every running job once, most urgent first, cancelled left out,
   assert.equal(names.length, live.length);
   assert.deepEqual(new Set(names), new Set(want));
   assert.deepEqual(names.map((id) => jobStage(live.find((r) => r.id === id), T).level), want.map((id) => jobStage(live.find((r) => r.id === id), T).level), 'urgency order');
-  assert.ok(out.includes(baht(Math.round(revenueByMoney(inK).collected))));
   assert.match(out, /<h1>ติดตามงาน · /);
 });
 
@@ -242,7 +240,7 @@ test('every waiting card counts ล่าช้า and ควรเร่ง ali
   const out = String(khetPanelTpl({ ...state, rows: [job('a', '2026-11-01'), job('b', '2026-11-25'), job('c', '2026-12-15')] }, 'กฟน.1'));
   assert.match(out, /<span>รอออกใบแจ้งหนี้<\/span><b>3<\/b><small class="tk-sub"><em class="lv-late">ล่าช้า 1 งาน<\/em><em class="tk-mute">·<\/em><em class="lv-warn">ควรเร่ง 1 งาน<\/em>/);
   assert.match(out, /<span>รอชำระ<\/span><b>0<\/b><\/a>/, 'an empty step has no sub-line');
-  assert.match(out, /\(อีก 3 งานยังไม่มียอด\)/, '฿0 not yet billed is explained');
+  assert.doesNotMatch(out, /tk-money|รับชำระแล้ว/, 'no money line under the cards');
   const calm = String(khetPanelTpl({ ...state, rows: [job('c', '2026-12-15')] }, 'กฟน.1'));
   assert.match(calm, /<em class="tk-mute">ทันเวลาทุกงาน<\/em>/);
   const sum = String(allKhetsTpl({ ...state, rows: [job('a', '2026-11-01'), job('b', '2026-11-25')] }));

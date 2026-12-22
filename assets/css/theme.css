@@ -638,8 +638,6 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-sum th.on,.tk-sum td.on{background:rgba(92,255,216,.08);color:#e9fffc}
 .tk-sum thead th.on{color:var(--accent)}
 .tk-card em,.tk-t em{font-style:normal;font-size:12.5px}
-.tk-money{margin:0;font-size:12.5px;color:#9fc0bc}
-.tk-money b{color:#e9fffc;font-weight:600}
 .lv-ok{color:#5cffd8}.lv-warn{color:#ffd27a}.lv-late{color:#ff8a9a;font-weight:600}.tk-mute{color:#7d9a97}.tk-ok{color:#5cffd8}
 .tk-t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(8,24,29,.9);border-radius:12px}
 /* the header menus hang below the table edge, so the corners are rounded per cell instead of clipped */

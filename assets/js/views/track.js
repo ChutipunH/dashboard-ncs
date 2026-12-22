@@ -8,7 +8,7 @@ import { buildHash } from '../filters.js';
 import { thaiMonth } from '../growth.js';
 import {
   KHETS, NO_KHET, BUCKET_LABEL, STAGE_LABEL, STAGE_STEP, STAGE_LIMITS,
-  isCancelled, itemsOf, revenueByMoney, jobStage, stageOrder, daysTo,
+  isCancelled, itemsOf, jobStage, stageOrder, daysTo,
 } from '../rules.js';
 
 const full = (n) => baht(Math.round(Number.isFinite(n) ? n : 0));
@@ -117,9 +117,8 @@ export function railTpl(rows, sel, step = '', sort = {}) {
 
 // the four step cards double as the filter: picking one keeps only that step's jobs, picking it again
 // shows them all. The choice travels in the link, so a link sent to the field team opens the same view.
-function cards(list, rows, khet = '', step = '', sort = {}) {
+function cards(list, khet = '', step = '', sort = {}) {
   const c = stageCounts(list);
-  const m = revenueByMoney(rows);
   // every waiting card says the same two things: how many are ล่าช้า and how many ควรเร่ง (the day lines
   // are in the legend); none of either says they are all on time; an empty step says nothing
   const levels = (st) => {
@@ -128,8 +127,6 @@ function cards(list, rows, khet = '', step = '', sort = {}) {
     if (!late && !warn) return html`<em class="tk-mute">${LEVEL_WORD.ok}ทุกงาน</em>`;
     return html`${late ? html`<em class="lv-late">${LEVEL_WORD.late} ${late} งาน</em>` : ''}${late && warn ? html`<em class="tk-mute">·</em>` : ''}${warn ? html`<em class="lv-warn">${LEVEL_WORD.warn} ${warn} งาน</em>` : ''}`;
   };
-  // jobs still before the invoice usually have no amount yet: say so beside ฿0 so it isn't read as nothing left
-  const noAmount = list.filter(({ row, s }) => ['invoice', 'pay', 'power'].includes(s.step) && !(row.total > 0)).length;
   const card = (st, body, extra = '') => {
     const on = step === st;
     return html`<a class="tk-card${extra}${on ? ' on' : ''}" href="${buildHash('track', keep(sort, { khet: khet || undefined, step: on ? undefined : st }))}"${on ? raw(' aria-current="true"') : ''} title="${on ? 'กดอีกครั้งเพื่อดูทุกขั้น' : `ดูเฉพาะ${STAGE_LABEL[st]}`}"><span>${STAGE_LABEL[st]}</span><b>${c[st]}</b>${body ? html`<small class="tk-sub">${body}</small>` : ''}</a>`;
@@ -139,8 +136,7 @@ function cards(list, rows, khet = '', step = '', sort = {}) {
     ${card('pay', levels('pay'))}
     ${card('power', levels('power'))}
     ${card('powered', html`<em class="tk-mute">จาก ${list.length} งาน</em>`, ' done')}
-  </nav>
-  <p class="tk-money">รับชำระแล้ว <b>${full(m.collected)}</b> · รอชำระ <b>${full(m.awaiting)}</b> · ยังไม่ออกใบแจ้งหนี้ <b>${full(m.unbilled)}</b>${noAmount ? html` <span class="tk-mute">(อีก ${noAmount} งานยังไม่มียอด)</span>` : ''}</p>`;
+  </nav>`;
 }
 
 // the step cell: four marks (letter, invoice, paid, power-on) saying only where the job is, its name, and a
@@ -310,7 +306,7 @@ export function khetPanelTpl(state, khet, step = '', opts = {}) {
   const body = shown.length ? jobRows(shown, false, state.today)
     : filtered(v).length ? noMatch(10, v) : html`<tr class="tk-none"><td colspan="10">ทุกงานในเขตนี้จ่ายไฟแล้ว</td></tr>`;
   return html`${headTpl(`ติดตามงาน · ${khet}`, list, countLine(shown.length, list.length, v), state.today)}
-  ${cards(list, rows, khet, step, v)}
+  ${cards(list, khet, step, v)}
   ${shown.length || more || (pool.length && filtered(v).length) ? tableBox(pool.length + (foldable ? 1 : 0), false, html`${jobHead(false, v, pool, state.today)}<tbody>${body}${more}</tbody>`)
     : html`<div class="tk-empty">${step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}ในเขตนี้` : 'ยังไม่มีงานที่มีหนังสืออ้างอิงในเขตนี้'}</div>`}
   ${footTpl(rows.filter(isCancelled).length)}`;
@@ -338,7 +334,7 @@ export function allKhetsTpl(state, step = '', opts = {}) {
   const title = step ? `งานขั้น${STAGE_LABEL[step]}` : 'งานที่ต้องเร่ง';
   const empty = step ? `ไม่มีงานขั้น${STAGE_LABEL[step]}` : 'ไม่มีงานที่ล่าช้าหรือควรเร่ง';
   return html`${headTpl('ติดตามงาน · ทุกเขต', all, step || COLS[v.sort]?.key || filtered(v).length ? countLine(pick.length, all.length, v, true) : html`${all.length} งาน`, state.today)}
-  ${cards(all, state.rows, '', step, v)}
+  ${cards(all, '', step, v)}
   <div class="tk-split">
     <table class="tk-t tk-sum"><thead><tr><th class="l">เขต</th><th>งาน</th>${['invoice', 'pay', 'power', 'powered'].map((st) => html`<th${raw(col(st))}>${STAGE_LABEL[st]}</th>`)}</tr></thead>
       <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', keep(v, { khet: l.k }))}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
