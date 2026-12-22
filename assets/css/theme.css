@@ -581,6 +581,13 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .tabs a.on{color:#c9fff5;font-weight:700;text-shadow:0 0 6px rgba(92,255,216,.9),0 0 16px rgba(92,255,216,.55),0 0 30px rgba(92,255,216,.3)}
 .tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:0}
 @media (pointer:coarse){.tabs a{padding:12px 16px}}
+/* a computer screen: the header (logo, tabs, search) stays on screen while the page scrolls, on a frosted
+   strip the width of the window; a phone keeps it in the page (two rows would cost too much screen) */
+@media (min-width:900px){
+  .shell:has(.ov-page,.dt-page) .hd{position:sticky;top:0;z-index:1100;margin:-18px 0 12px;padding:12px 0 8px}
+  .shell:has(.ov-page,.dt-page) .hd::before{content:"";position:absolute;inset:0 auto 0 50%;width:100vw;transform:translateX(-50%);z-index:-1;
+    background:rgba(3,10,14,.78);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid rgba(130,236,228,.14)}
+}
 /* narrow screens: logo, then the search, then the tabs */
 @media (max-width:760px){
   .hd{flex-wrap:wrap}

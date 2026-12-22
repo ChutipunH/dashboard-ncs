@@ -352,8 +352,7 @@ export function mount(root, state, route) {
     if (typeof scrollBy !== 'function') return () => {};
     let pick = sel && root.querySelector(sel) ? sel : null;
     if (!pick) {
-      const top = $('#ov-search');
-      if (!top || top.getBoundingClientRect().bottom > 0) return () => {}; // at the top: let the list push in view
+      if (scrollY <= 0) return () => {}; // at the top of the page: nothing above to hold (the search box stays on screen in the header)
       pick = ANCHORS.find((a) => { const el = root.querySelector(a); return el && el.getBoundingClientRect().bottom > 0; });
       if (!pick) return () => {};
     }
