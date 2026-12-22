@@ -132,7 +132,7 @@ function cards(list, rows, khet = '', step = '', sort = {}) {
   const noAmount = list.filter(({ row, s }) => ['invoice', 'pay', 'power'].includes(s.step) && !(row.total > 0)).length;
   const card = (st, body, extra = '') => {
     const on = step === st;
-    return html`<a class="tk-card${extra}${on ? ' on' : ''}" href="${buildHash('track', keep(sort, { khet: khet || undefined, step: on ? undefined : st }))}"${on ? raw(' aria-current="true"') : ''} title="${on ? 'กดอีกครั้งเพื่อดูทุกขั้น' : `ดูเฉพาะ${STAGE_LABEL[st]}`}"><span>${STAGE_LABEL[st]}</span><b>${c[st]}</b>${body}</a>`;
+    return html`<a class="tk-card${extra}${on ? ' on' : ''}" href="${buildHash('track', keep(sort, { khet: khet || undefined, step: on ? undefined : st }))}"${on ? raw(' aria-current="true"') : ''} title="${on ? 'กดอีกครั้งเพื่อดูทุกขั้น' : `ดูเฉพาะ${STAGE_LABEL[st]}`}"><span>${STAGE_LABEL[st]}</span><b>${c[st]}</b>${body ? html`<small class="tk-sub">${body}</small>` : ''}</a>`;
   };
   return html`<nav class="tk-cards${step ? ' picked' : ''}" aria-label="กรองตามขั้นตอน">
     ${card('invoice', levels('invoice'))}
@@ -328,7 +328,8 @@ export function allKhetsTpl(state, step = '', opts = {}) {
   const lines = [...new Set(khets)].map(line).filter((l) => KHETS.includes(l.k) || l.n);
   const tag = (n, lv, word = LEVEL_WORD[lv]) => (n ? html`<em class="lv-${lv}"> · ${word} ${n}</em>` : '');
   const col = (st) => (step === st ? ' class="on"' : '');
-  const lv = (l, st) => html`${l.c[st]}${tag(l.c[`${st}Late`], 'late')}${tag(l.c[`${st}Warn`], 'warn')}`;
+  // the total row is the cards again, so it gives the counts alone
+  const lv = (l, st) => (l.total ? l.c[st] : html`${l.c[st]}${tag(l.c[`${st}Late`], 'late')}${tag(l.c[`${st}Warn`], 'warn')}`);
   const cells = (l) => html`<td>${l.n}</td><td${raw(col('invoice'))}>${lv(l, 'invoice')}</td><td${raw(col('pay'))}>${lv(l, 'pay')}</td>
     <td${raw(col('power'))}>${lv(l, 'power')}</td><td${raw(col('powered'))}>${l.c.powered}</td>`;
   // right-hand list: the jobs to push, or with a step picked, every job at that step
@@ -341,7 +342,7 @@ export function allKhetsTpl(state, step = '', opts = {}) {
   <div class="tk-split">
     <table class="tk-t tk-sum"><thead><tr><th class="l">เขต</th><th>งาน</th>${['invoice', 'pay', 'power', 'powered'].map((st) => html`<th${raw(col(st))}>${STAGE_LABEL[st]}</th>`)}</tr></thead>
       <tbody>${lines.map((l) => html`<tr class="${l.n ? '' : 'z'}"><th class="l"><a href="${buildHash('track', keep(v, { khet: l.k }))}">${l.k}</a></th>${cells(l)}</tr>`)}</tbody>
-      <tfoot><tr><th class="l">รวม</th>${cells({ n: all.length, c: stageCounts(all) })}</tr></tfoot></table>
+      <tfoot><tr><th class="l">รวม</th>${cells({ n: all.length, c: stageCounts(all), total: true })}</tr></tfoot></table>
     <section class="tk-urgent"><h2>${title} <span>${pick.length} งาน${pick.length > LIST_MAX ? ` · แสดง ${LIST_MAX} งานแรก เลือกเขตด้านซ้ายเพื่อดูครบ` : ''}</span></h2>
       ${pick.length || (base.length && filtered(v).length) ? tableBox(Math.min(base.length, LIST_MAX), true, html`${jobHead(true, v, base, state.today)}<tbody>${pick.length ? jobRows(pick.slice(0, LIST_MAX), true, state.today) : noMatch(7, v)}</tbody>`, true)
         : html`<div class="tk-empty">${empty}</div>`}</section>

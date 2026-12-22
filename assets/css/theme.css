@@ -616,10 +616,14 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .tk-head .tk-push.calm{color:#5cffd8;font-weight:500}
 .tk-head .tk-asof{margin-left:auto;font-size:12px;color:#7d9a97}
 .tk-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.tk-card{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:rgba(12,32,38,.86);border:1px solid rgba(130,236,228,.18);border-radius:12px;padding:6px 14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tk-card{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:rgba(12,32,38,.86);border:1px solid rgba(130,236,228,.18);border-radius:12px;padding:5px 14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .tk-card span{font-size:13px;color:#c4d6d4}
-.tk-card b{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.tk-card b{font-size:24px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .tk-card.done b{color:var(--accent)}
+/* how many of them are ล่าช้า / ควรเร่ง: a small, quiet line under the count */
+.tk-card .tk-sub{flex-basis:100%;margin-top:-8px;font-size:11.5px;line-height:1.35;color:#7d9a97;opacity:.9}
+.tk-card .tk-sub em{font-size:11.5px;font-weight:500}
+.tk-card .tk-sub em+em{margin-left:5px}
 /* the cards are the step filter: they lift on hover, the picked one glows like the open tab */
 a.tk-card{color:inherit;text-decoration:none;cursor:pointer;transition:border-color .2s ease,box-shadow .2s ease,opacity .2s ease,transform .2s ease}
 a.tk-card:hover{border-color:rgba(130,236,228,.5);transform:translateY(-1px)}
@@ -697,8 +701,10 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-jobs td.nm,.tk-jobs td:nth-child(3){overflow:hidden;text-overflow:ellipsis}
 .tk-jobs th:nth-child(1){width:2.5%}.tk-jobs th:nth-child(2){width:21.5%}.tk-jobs th:nth-child(3){width:12.3%}.tk-jobs th:nth-child(4){width:8.4%}
 .tk-jobs th:nth-child(5){width:16.2%}.tk-jobs th:nth-child(6){width:9.8%}.tk-jobs th:nth-child(7){width:7.3%}.tk-jobs th:nth-child(8){width:7.3%}.tk-jobs th:nth-child(9){width:14.7%}
-.tk-jobs.short th:nth-child(1){width:3.5%}.tk-jobs.short th:nth-child(2){width:23.5%}.tk-jobs.short th:nth-child(3){width:7%}.tk-jobs.short th:nth-child(4){width:11.5%}
-.tk-jobs.short th:nth-child(5){width:21.5%}.tk-jobs.short th:nth-child(6){width:13%}.tk-jobs.short th:nth-child(7){width:20%}
+.tk-jobs.short th:nth-child(1){width:3.5%}.tk-jobs.short th:nth-child(2){width:20%}.tk-jobs.short th:nth-child(3){width:7%}.tk-jobs.short th:nth-child(4){width:11%}
+.tk-jobs.short th:nth-child(5){width:17%}.tk-jobs.short th:nth-child(6){width:13%}.tk-jobs.short th:nth-child(7){width:28.5%}
+/* the jobs-to-push list is narrow: the step name alone says the step, the due date gets the room */
+.tk-jobs.short .tk-steps{display:none}
 .tk-t.dense td{padding-top:1px;padding-bottom:1px;line-height:1.5}
 @media (min-height:1000px){.tk-t.dense td{padding-top:4px;padding-bottom:4px}}
 .tk-steps{display:inline-flex;gap:2px;margin-right:8px;vertical-align:1px}
@@ -721,6 +727,7 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-t td.due .tk-built{display:block;margin:0;line-height:1.2}
 .tk-split{display:grid;grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:14px;align-items:start}
 .tk-sum th,.tk-sum td{padding-top:6px;padding-bottom:6px}
+.tk-sum td em{font-size:11.5px}
 .tk-sum tbody tr.z td,.tk-sum tbody tr.z th{color:#6f8a87}
 .tk-sum tbody th a{color:#e9fffc;text-decoration:none;font-weight:600}
 .tk-sum tfoot th,.tk-sum tfoot td{font-weight:700;color:var(--accent);background:#10292f;border-top:1px solid rgba(130,236,228,.4);border-bottom:0}

@@ -240,13 +240,14 @@ test('every waiting card counts ล่าช้า and ควรเร่ง ali
     st: { y1: 'รอออกใบแจ้งหนี้', y2: 'รอออกใบแจ้งหนี้', y3: 'รอออกใบแจ้งหนี้' }, inv: {}, pay: {}, total: 0 };
   const job = (id, refDate) => ({ ...base, id, refDate });
   const out = String(khetPanelTpl({ ...state, rows: [job('a', '2026-11-01'), job('b', '2026-11-25'), job('c', '2026-12-15')] }, 'กฟน.1'));
-  assert.match(out, /<span>รอออกใบแจ้งหนี้<\/span><b>3<\/b><em class="lv-late">ล่าช้า 1 งาน<\/em><em class="tk-mute">·<\/em><em class="lv-warn">ควรเร่ง 1 งาน<\/em>/);
+  assert.match(out, /<span>รอออกใบแจ้งหนี้<\/span><b>3<\/b><small class="tk-sub"><em class="lv-late">ล่าช้า 1 งาน<\/em><em class="tk-mute">·<\/em><em class="lv-warn">ควรเร่ง 1 งาน<\/em>/);
   assert.match(out, /<span>รอชำระ<\/span><b>0<\/b><\/a>/, 'an empty step has no sub-line');
   assert.match(out, /\(อีก 3 งานยังไม่มียอด\)/, '฿0 not yet billed is explained');
   const calm = String(khetPanelTpl({ ...state, rows: [job('c', '2026-12-15')] }, 'กฟน.1'));
   assert.match(calm, /<em class="tk-mute">ทันเวลาทุกงาน<\/em>/);
   const sum = String(allKhetsTpl({ ...state, rows: [job('a', '2026-11-01'), job('b', '2026-11-25')] }));
   assert.match(sum, /2<em class="lv-late"> · ล่าช้า 1<\/em><em class="lv-warn"> · ควรเร่ง 1<\/em>/, 'the summary table counts ควรเร่ง on every step');
+  assert.doesNotMatch(sum.slice(sum.indexOf('<tfoot>'), sum.indexOf('</tfoot>')), /ล่าช้า|ควรเร่ง/, 'the total row repeats the cards, so counts only');
 });
 
 test('Y1–Y3 circles name their state for screen readers; the no-match line offers the way back', () => {
