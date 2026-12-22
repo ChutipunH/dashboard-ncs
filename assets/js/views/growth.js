@@ -8,10 +8,7 @@ import { REGIONS, OTHER, ITEM_KEYS, ITEM_NAME, ITEM_COLOR } from '../rules.js';
 const REGION_COLOR = { 'กฟน.': '#b5f3ea', 'กฟฉ.': '#4fd3c5', 'กฟก.': '#22a59a', 'กฟต.': '#167f7a', [OTHER]: '#9aa3c7' };
 export const REGION_COLORS = [...REGIONS.map(([p]) => p), OTHER].map((k) => [k, REGION_COLOR[k]]);
 const KHET_COLOR = '#82ece4';
-// the monthly line beside the running total: periwinkle, far from the teal in lightness and hue (dataviz
-// validator on the card surface: normal ΔE 28, colour-blind ΔE 25); always named by a legend, never colour alone
-const MONTH_COLOR = '#8a86f0';
-const BAR_H = 220, LINE_H = 180, PL = 46, PR = 8;
+const BAR_H = 220, LINE_H = 160, PL = 46, PR = 8;
 
 // a smooth line through the points that never swings past them (monotone cubic, Fritsch–Carlson):
 // a month at 0 stays on the zero line and a peak is never drawn higher than it was
@@ -112,24 +109,19 @@ function monthLineSvg(s, ui, sel) {
   return html`<svg viewBox="0 0 ${W} ${BAR_H}" height="${BAR_H}" role="img" aria-label="กราฟเส้นรายเดือน"><defs><linearGradient id="gr-area1" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${KHET_COLOR}" stop-opacity=".24"/><stop offset="1" stop-color="${KHET_COLOR}" stop-opacity="0"/></linearGradient></defs>${grid}${area ? html`<path d="${area}" fill="url(#gr-area1)"/>` : ''}<path class="g-ln" d="${path}" fill="none" stroke="${KHET_COLOR}" stroke-width="2"/>${pts}</svg>`;
 }
 
-// chart 2: the running total and each month on one scale (same unit), both named at the right end when
-// there is room and always in the legend above
+// chart 2: the running total
 function lineSvg(s, ui, sel) {
   const W = ui.width, n = s.months.length, bw = (W - PL - PR) / n;
   const T = 16, B = 26, max = nice(s.cum.at(-1));
   const x = (i) => PL + i * bw + bw / 2, y = (v) => T + (LINE_H - T - B) * (1 - v / max);
   const path = smoothPath(s.cum.map((v, i) => [x(i), y(v)]));
-  const month = smoothPath(s.total.map((v, i) => [x(i), y(v)]));
   const area = n > 1 ? `${path}L${x(n - 1).toFixed(1)} ${y(0).toFixed(1)}L${x(0).toFixed(1)} ${y(0).toFixed(1)}Z` : '';
   const grid = [0, max / 2, max].map((t) => html`<line class="grid" x1="${PL}" x2="${W - PR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${PL - 6}" y="${y(t) + 4}" text-anchor="end">${short(t, ui.metric)}</text>`);
   const pts = s.cum.map((v, i) => html`<g class="bar-g" data-i="${i}"><rect class="hit" x="${PL + i * bw}" y="${T}" width="${bw}" height="${LINE_H - T - B}"/>
-    <circle cx="${x(i)}" cy="${y(s.total[i])}" r="${i === sel ? 4.5 : 3}" fill="#0c1b1f" stroke="${MONTH_COLOR}" stroke-width="2"/>
     <circle cx="${x(i)}" cy="${y(v)}" r="${i === sel ? 6 : 4}" fill="${i === sel ? KHET_COLOR : '#0c1b1f'}" stroke="${KHET_COLOR}" stroke-width="2"/>
     ${i === sel || i === n - 1 ? html`<text class="vlab" x="${x(i)}" y="${y(v) - 10}" text-anchor="middle">${short(v, ui.metric)}</text>` : ''}
     <text class="axis${i === sel ? ' selm' : ''}" x="${x(i)}" y="${LINE_H - 8}" text-anchor="middle">${monthLabel(s, i, sel, bw)}</text></g>`);
-  const room = bw / 2 >= 62;
-  const ends = room ? html`<text class="g-end" x="${x(n - 1) + 10}" y="${y(s.cum.at(-1)) + 4}" fill="${KHET_COLOR}">สะสม</text><text class="g-end" x="${x(n - 1) + 10}" y="${y(s.total.at(-1)) + 4}" fill="${MONTH_COLOR}">รายเดือน</text>` : '';
-  return html`<svg viewBox="0 0 ${W} ${LINE_H}" height="${LINE_H}" role="img" aria-label="กราฟเส้นยอดสะสมและยอดรายเดือน"><defs><linearGradient id="gr-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${KHET_COLOR}" stop-opacity=".28"/><stop offset="1" stop-color="${KHET_COLOR}" stop-opacity="0"/></linearGradient></defs>${grid}${area ? html`<path d="${area}" fill="url(#gr-area)"/>` : ''}<path class="g-ln" d="${path}" fill="none" stroke="${KHET_COLOR}" stroke-width="2"/><path class="g-ln mon" d="${month}" fill="none" stroke="${MONTH_COLOR}" stroke-width="2"/>${pts}${ends}</svg>`;
+  return html`<svg viewBox="0 0 ${W} ${LINE_H}" height="${LINE_H}" role="img" aria-label="กราฟเส้นยอดสะสม"><defs><linearGradient id="gr-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${KHET_COLOR}" stop-opacity=".28"/><stop offset="1" stop-color="${KHET_COLOR}" stop-opacity="0"/></linearGradient></defs>${grid}${area ? html`<path d="${area}" fill="url(#gr-area)"/>` : ''}<path class="g-ln" d="${path}" fill="none" stroke="${KHET_COLOR}" stroke-width="2"/>${pts}</svg>`;
 }
 
 function head(s, ui, sel) {
@@ -172,7 +164,7 @@ export function growthTpl(series, ui) {
   </div>
   ${breakdown(series, ui, sel)}
   <div class="chart"><div class="ttl g-ttl"><span>${metric === 'count' ? 'งานใหม่ต่อเดือน' : 'ยอดรับชำระต่อเดือน'}</span>${chartSeg(ui)}</div><div id="g-bar">${asLine ? monthLineSvg(series, ui, sel) : barsSvg(series, ui, sel)}</div>
-    <div class="ttl g-ttl"><span>ยอดสะสมและยอดรายเดือน</span><span class="g-key"><span><i style="background:${KHET_COLOR}"></i>สะสม</span><span><i class="ln" style="background:${MONTH_COLOR}"></i>รายเดือน</span></span></div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
+    <div class="ttl">ยอดสะสม</div><div id="g-line">${lineSvg(series, ui, sel)}</div></div>
   ${undatedNote(series, ui)}`;
 }
 

@@ -191,13 +191,13 @@ test('monthly chart: bars by default, a line on request, months in the same plac
   assert.ok(!/NaN|undefined/.test(line));
 });
 
-test('running total chart: two lines, both named', () => {
+test('running total chart: one line, the running total only', () => {
   const s = growthSeries(rows, 'count', '2026-12-19');
   const out = String(growthTpl(s, ui()));
   const chart2 = out.slice(out.indexOf('<div id="g-line">'));
-  assert.equal((chart2.match(/<path class="g-ln/g) || []).length, 2);
-  assert.match(out, /ยอดสะสมและยอดรายเดือน/);
-  assert.match(out, /class="g-key"><span><i[^>]*><\/i>สะสม<\/span><span><i[^>]*><\/i>รายเดือน/);
+  assert.equal((chart2.match(/<path class="g-ln/g) || []).length, 1);
+  assert.match(out, /<div class="ttl">ยอดสะสม<\/div>/);
+  assert.doesNotMatch(chart2, /รายเดือน|g-key|g-end/);
 });
 
 test('smoothPath: through the real points, never under the zero line, one point is fine', () => {
