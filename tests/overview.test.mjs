@@ -37,7 +37,7 @@ test('overview khet filter', () => {
 test('overview empty state has no NaN', () => {
   const out = String(render({ ...state, rows: [] }, route()));
   assert.ok(!/NaN|undefined/.test(out));
-  assert.match(out, /ไม่มีงานที่เลยหรือใกล้กำหนดจ่ายไฟ/);
+  assert.match(out, /ไม่มีงานที่เลยกำหนดหรือควรเร่ง/);
 });
 
 test('overview upcoming tags and escaping', () => {

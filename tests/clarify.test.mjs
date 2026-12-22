@@ -36,8 +36,8 @@ test('dueTpl names the date it counts, the counts, and each job place and date',
   const rows = [over(1), over(2), over(3), over(4), over(5), over(6), soon(3)];
   const out = plain(dueTpl(rows, {}, T));
   assert.match(out, /<h2 class="ov-h">กำหนดจ่ายไฟ<\/h2>/);
-  assert.match(out, /เลยกำหนด 6<\/span><span class="ov-tag">ใกล้ถึง 1/);
-  assert.match(out, /งานที่ยังไม่เสร็จ · ใกล้ถึง คือภายใน 14 วัน/);
+  assert.match(out, /เลยกำหนด 6<\/span><span class="ov-tag">ควรเร่ง 1/);
+  assert.match(out, /งานที่ยังไม่เสร็จ · ควรเร่ง คืออีกไม่เกิน 14 วันถึงกำหนด/);
   assert.match(out, /<small>กฟก\.2 · กฟส\.ทดสอบ · กำหนด 23 ธ\.ค\. 69<\/small>/);
   assert.match(out, /data-dueall aria-expanded="false">ดูทั้งหมด \(7\)</);
   const open = String(dueTpl(rows, {}, T, true));
