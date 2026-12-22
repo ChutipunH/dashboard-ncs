@@ -103,7 +103,7 @@ function lineChart(s, ui, sel, { vals, H, T, max, gid, aria, markSel }) {
   const grid = [0, max / 2, max].map((t) => html`<line class="grid" x1="${PL}" x2="${W - PR}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${PL - 6}" y="${y(t) + 4}" text-anchor="end">${short(t, ui.metric)}</text>`);
   const pts = vals.map((v, i) => html`<g class="bar-g${markSel && i === sel ? ' sel' : ''}" data-i="${i}"><rect class="hit" x="${PL + i * bw}" y="${T}" width="${bw}" height="${H - T - B}"/>
     <circle cx="${x(i)}" cy="${y(v)}" r="${i === sel ? 6 : 4}" fill="${i === sel ? KHET_COLOR : '#0c1b1f'}" stroke="${KHET_COLOR}" stroke-width="2"/>
-    ${i === sel || i === n - 1 ? html`<text class="vlab" x="${x(i)}" y="${y(v) - 10}" text-anchor="middle">${short(v, ui.metric)}</text>` : ''}
+    <text class="vlab" x="${x(i)}" y="${y(v) - 10}" text-anchor="middle">${short(v, ui.metric)}</text>
     <text class="axis${i === sel ? ' selm' : ''}" x="${x(i)}" y="${H - 8}" text-anchor="middle">${monthLabel(s, i, sel, bw)}</text></g>`);
   return html`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${aria}"><defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${KHET_COLOR}" stop-opacity=".26"/><stop offset="1" stop-color="${KHET_COLOR}" stop-opacity="0"/></linearGradient></defs>${grid}${area ? html`<path d="${area}" fill="url(#${gid})"/>` : ''}<path class="g-ln" d="${path}" fill="none" stroke="${KHET_COLOR}" stroke-width="2"/>${pts}</svg>`;
 }

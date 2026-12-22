@@ -530,7 +530,7 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .ov-growth .bar-g .hit{fill:transparent}
 .ov-growth .bar-g:hover .hit{fill:rgba(255,255,255,.05)}
 .ov-growth .bar-g.sel .hit{fill:rgba(130,236,228,.08)}
-.ov-growth .vlab{fill:#e9fffc;font-size:12px;font-weight:600;font-family:inherit}
+.ov-growth .vlab{fill:#e9fffc;font-size:12px;font-weight:600;font-family:inherit;paint-order:stroke;stroke:#0c1b1f;stroke-width:3px;stroke-linejoin:round} /* a dark halo keeps a number readable where the line runs through it */
 .g-tip{position:fixed;z-index:2000;pointer-events:none;background:rgba(10,12,28,.94);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;min-width:150px;color:#e9fffc}
 .g-tip[hidden]{display:none}
 .g-tip div{display:flex;justify-content:space-between;gap:12px}

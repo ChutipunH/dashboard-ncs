@@ -211,3 +211,13 @@ test('smoothPath: through the real points, never under the zero line, one point 
   assert.equal(smoothPath([[5, 7]]), 'M5.0 7.0');
   assert.equal(smoothPath([]), '');
 });
+
+test('line charts: every month point carries its number', () => {
+  const s = growthSeries(rows, 'count', '2026-12-19');
+  const out = String(growthTpl(s, ui({ chart: 'line' })));
+  const chart1 = out.slice(out.indexOf('<div id="g-bar">'), out.indexOf('<div id="g-line">'));
+  const chart2 = out.slice(out.indexOf('<div id="g-line">'));
+  const nums = (c) => [...c.matchAll(/<text class="vlab"[^>]*>([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(nums(chart1), s.total.map(String));
+  assert.deepEqual(nums(chart2), s.cum.map(String));
+});
