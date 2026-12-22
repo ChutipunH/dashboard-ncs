@@ -200,7 +200,7 @@ select.chip option{color:#111;background:#fff}
 /* กำหนดจ่ายไฟ with jobs to push: a warning strip, the card's edge lit in the same colour, each job marked
    on its left and its days in a solid tag (red = past the date, amber = within 14 days) */
 .ov-due-alert{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:8px 0 2px;padding:9px 12px;border-radius:12px;
-  background:rgba(255,210,122,.14);border:1px solid rgba(255,210,122,.45);color:#ffd27a}
+  background:rgba(255,210,122,.14);border:1px solid rgba(255,210,122,.45);color:var(--c-progress)}
 .ov-due-alert b{font-size:16px;font-weight:700;color:#ffe9bf}
 .ov-due-alert .ov-due-sum{margin-left:auto}
 .ov-due-alert.over{background:rgba(255,92,114,.16);border-color:rgba(255,92,114,.55);color:#ff7a8a}
@@ -211,9 +211,9 @@ select.chip option{color:#111;background:#fff}
 .ov-duecard:has(.ov-due-alert.soon){border-color:rgba(255,210,122,.55);box-shadow:0 0 0 1px rgba(255,210,122,.18),0 0 22px rgba(255,210,122,.12)}
 .ov-duecard:has(.ov-due-alert.over){border-color:rgba(255,92,114,.6);box-shadow:0 0 0 1px rgba(255,92,114,.2),0 0 22px rgba(255,92,114,.14)}
 .ov-due.soon,.ov-due.over{border-radius:0 12px 12px 0}
-.ov-due.soon{box-shadow:inset 3px 0 0 #ffd27a}
+.ov-due.soon{box-shadow:inset 3px 0 0 var(--c-progress)}
 .ov-due.over{box-shadow:inset 3px 0 0 #ff5c72}
-.ov-due .ov-tag{background:#ffd27a;color:#2a1c00;font-weight:700}
+.ov-due .ov-tag{background:var(--c-progress);color:#2a1c00;font-weight:700}
 .ov-due .ov-tag.over{background:#ff5c72;color:#1f0006}
 
 /* motion */
@@ -602,9 +602,10 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
    ติดตามงาน when it runs past one screen), on a frosted strip the width of the window; a phone keeps it in the
    page (two rows would cost too much screen) */
 @media (min-width:900px){
-  .shell:has(.ov-page,.dt-page) .hd{position:sticky;top:0;z-index:1100;margin:-18px 0 12px;padding:12px 0 8px}
+  .shell:has(.ov-page,.dt-page,.tk-page) .hd{position:sticky;top:0;z-index:1100}
+  .shell:has(.ov-page,.dt-page) .hd{margin:-18px 0 12px;padding:12px 0 8px}
   .ov-page>*,.ov-side>*,.dt-page>*{scroll-margin-top:100px} /* a card scrolled to is not hidden under it */
-  .shell:has(.tk-page) .hd{position:sticky;top:0;z-index:1100;margin-top:-8px;padding-top:8px} /* same height as before: the page still fits one screen */
+  .shell:has(.tk-page) .hd{margin-top:-8px;padding-top:8px} /* same height as before: the page still fits one screen */
   .shell:has(.ov-page,.dt-page,.tk-page) .hd::before{content:"";position:absolute;inset:0 auto 0 50%;width:100vw;transform:translateX(-50%);z-index:-1;
     background:rgba(3,10,14,.78);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid rgba(130,236,228,.14)}
 }
