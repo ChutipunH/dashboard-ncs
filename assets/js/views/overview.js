@@ -37,6 +37,7 @@ function dueTag(row, today) {
   if (kind === 'overdue') return html`<span class="ov-tag over">เลยกำหนด ${-days} วัน</span>`;
   return html`<span class="ov-tag">${days === 0 ? 'วันนี้' : html`อีก ${days} วัน`}</span>`;
 }
+const DUE_ALERT = raw('<svg class="ov-due-ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 3.2 22 20.5H2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.3" fill="currentColor"/></svg>');
 
 // share of all jobs on the chart, as a label (a line across khets would only retrace the bar tops)
 export function sharePct(count, base) {
@@ -143,11 +144,16 @@ export function statusDefs() {
 // jobs not yet finished, against their construction target date; never more than 5 unless opened
 export function dueTpl(scoped, f = {}, today, open = false) {
   const b = dueBoard(scoped, today, { all: open });
+  // the split only when both kinds are there (one kind alone is the strip's own count)
   const counts = [b.overdue ? html`<span class="ov-tag over">เลยกำหนด ${tick('due.over', b.overdue)}</span>` : '', b.soon ? html`<span class="ov-tag">ควรเร่ง ${tick('due.soon', b.soon)}</span>` : ''];
-  return html`<div class="ov-due-head"><h2 class="ov-h">กำหนดจ่ายไฟ${kSuffix(f)}</h2>${b.total ? html`<span class="ov-due-sum">${counts}</span>` : ''}</div>
+  // something to push: a warning strip in the level's colour (red once any is past its date), which also
+  // lights the card's edge; nothing to push stays quiet
+  const lv = b.overdue ? 'over' : 'soon';
+  return html`<div class="ov-due-head"><h2 class="ov-h">กำหนดจ่ายไฟ${kSuffix(f)}</h2></div>
+  ${b.total ? html`<div class="ov-due-alert ${lv}" role="status">${DUE_ALERT}<b>ต้องเร่ง ${tick('due.total', b.total)} งาน</b>${b.overdue && b.soon ? html`<span class="ov-due-sum">${counts}</span>` : ''}</div>` : ''}
   <p class="ov-due-note">งานที่ยังไม่เสร็จ · ควรเร่ง คืออีกไม่เกิน 14 วันถึงกำหนด</p>
   ${b.items.length
-    ? b.items.map(({ row: r }) => html`<a class="ov-due" href="${buildHash('detail', {}, r.id)}"><span class="nm"><b>${r.branchName}</b><small>${[!f.khet && r.khet, r.responsiblePea, `กำหนด ${thaiDate(r.targetDate)}`].filter(Boolean).join(' · ')}</small></span>${dueTag(r, today)}</a>`)
+    ? b.items.map(({ row: r }) => html`<a class="ov-due ${dueInfo(r, today).kind === 'overdue' ? 'over' : 'soon'}" href="${buildHash('detail', {}, r.id)}"><span class="nm"><b>${r.branchName}</b><small>${[!f.khet && r.khet, r.responsiblePea, `กำหนด ${thaiDate(r.targetDate)}`].filter(Boolean).join(' · ')}</small></span>${dueTag(r, today)}</a>`)
     : html`<div class="lbl">ไม่มีงานที่เลยกำหนดหรือควรเร่ง</div>`}
   ${b.total > 5 ? html`<button type="button" class="ov-due-more" data-dueall aria-expanded="${open ? 'true' : 'false'}">${open ? 'ย่อรายการ' : `ดูทั้งหมด (${b.total})`}</button>` : ''}`;
 }

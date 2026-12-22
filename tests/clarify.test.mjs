@@ -41,11 +41,19 @@ test('dueTpl names the date it counts, the counts, and each job place and date',
   assert.match(out, /<small>กฟก\.2 · กฟส\.ทดสอบ · กำหนด 23 ธ\.ค\. 69<\/small>/);
   assert.match(out, /data-dueall aria-expanded="false">ดูทั้งหมด \(7\)</);
   const open = String(dueTpl(rows, {}, T, true));
-  assert.equal(open.match(/class="ov-due"/g).length, 7);
+  assert.equal(open.match(/class="ov-due (over|soon)"/g).length, 7);
+  assert.equal(open.match(/class="ov-due over"/g).length, 6, 'each job marked by its own level');
   assert.match(open, /aria-expanded="true">ย่อรายการ</);
   const k = String(dueTpl(rows, { khet: 'กฟก.2' }, T));
   assert.match(k, /<small>กฟส\.ทดสอบ · กำหนด/, 'no khet on the row when the page is already one khet');
   assert.doesNotMatch(String(dueTpl(rows.slice(0, 5), {}, T)), /data-dueall/, 'no toggle when everything fits');
+});
+
+test('dueTpl warns: a strip saying how many to push, red once any is past its date, nothing when none', () => {
+  assert.match(plain(dueTpl([over(1), soon(3)], {}, T)), /<div class="ov-due-alert over" role="status"><svg[\s\S]*?<\/svg><b>ต้องเร่ง 2 งาน<\/b>/);
+  assert.match(plain(dueTpl([soon(3)], {}, T)), /<div class="ov-due-alert soon" role="status">[\s\S]*?<b>ต้องเร่ง 1 งาน<\/b>/);
+  assert.doesNotMatch(String(dueTpl([], {}, T)), /ov-due-alert/);
+  assert.doesNotMatch(String(dueTpl([soon(3)], {}, T)), /ov-due-sum/, 'one kind alone: the strip says it');
 });
 
 test('revNote explains the gap only when there is unbilled money', () => {
