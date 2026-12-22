@@ -43,10 +43,12 @@ test('search: nothing found offers the nearest branch names as links', () => {
   assert.doesNotMatch(String(jobsTpl(live, { q: 'zzzz' }, T)), /ov-near/);
 });
 
-test('page order: search first, the job list under it, then the map', () => {
+test('page order: search first, then the map; the job list under the status cards, beside the due list', () => {
   const out = String(render(state, { view: 'overview', filters: { group: 'pending' } }));
   const at = (s) => out.indexOf(s);
-  assert.ok(at('id="ov-search"') < at('id="ov-jobs"') && at('id="ov-jobs"') < at('id="ov-map"'));
+  assert.ok(at('id="ov-search"') < at('id="ov-map"') && at('id="ov-map"') < at('id="ov-status"'));
+  assert.ok(at('id="ov-status"') < at('id="ov-jobs"') && at('id="ov-jobs"') < at('id="ov-due"'));
+  assert.match(out, /<div class="ov-stack">\s*<div class="ov-statwrap">[\s\S]*?<section class="card ov-jobs"/);
   assert.match(out, /<kbd class="ov-kbd" aria-hidden="true">\/<\/kbd>/);
   assert.ok(at('class="ov-defs"') > at('id="ov-status"'), 'status meanings sit under the status cards, outside the redrawn region');
 });

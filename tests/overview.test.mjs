@@ -135,10 +135,11 @@ test('statusTpl status buttons with aria-pressed; dueTpl title follows the khet'
   assert.match(String(dueTpl(scopeRows(sample, { khet: 'กฟต.2' }, T), { khet: 'กฟต.2' }, T)), /กำหนดจ่ายไฟ · กฟต\.2/);
 });
 
-test('jobsTpl: empty until something is picked, khet list, links, q, escaping', () => {
+test('jobsTpl: every job until something is picked, khet list, links, q, escaping', () => {
   const none = String(jobsTpl(scopeRows(sample, {}, T), {}, T));
-  assert.equal(none, '');
-  assert.equal(String(jobsTpl(scopeRows(sample, {}, T), { q: '   ' }, T)), '');
+  assert.match(none, /<h2 class="ov-h">งานทั้งหมด · \d+ งาน<\/h2>/);
+  assert.match(String(jobsTpl(scopeRows(sample, {}, T), { q: '   ' }, T)), /งานทั้งหมด/);
+  assert.match(none, /<a class="ov-job" href="[^"]+"><span class="nm"><b>/, 'one line per job: name first');
   const f = { khet: 'กฟต.2' };
   const sc = scopeRows(sample, f, T);
   const out = String(jobsTpl(sc, f, T));
@@ -173,12 +174,15 @@ test('render: search box outside re-rendered part, keeps q', () => {
   assert.match(out, /<input[^>]*type="search"[^>]*id="ov-q"[^>]*aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."[^>]*placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ\."/);
   assert.match(out, /id="ov-q"[^>]*value="ตาก"/);
   assert.match(out, /id="ov-jobsbody"/);
-  // the search box comes first, outside the regions that are rewritten, with the job list right under it
-  assert.match(out, /<div class="ov-page">\s*<div class="ov-search[^"]*"[^>]*>[\s\S]*?<input[^>]*id="ov-q"[\s\S]*?<\/div>\s*<section class="card ov-jobs" id="ov-jobs"/);
+  // the search box comes first, outside the regions that are rewritten; it counts what it found
+  assert.match(out, /<div class="ov-page">\s*<div class="ov-search[^"]*"[^>]*>[\s\S]*?<input[^>]*id="ov-q"/);
   assert.ok(out.indexOf('id="ov-q"') < out.indexOf('id="ov-map"'));
-  assert.match(out, /<section class="card ov-jobs" id="ov-jobs"[^>]*>/);
-  assert.doesNotMatch(out, /id="ov-jobs"[^>]*hidden/);
-  assert.match(String(render(state, route({}))), /id="ov-jobs"[^>]*hidden/);
+  assert.match(out, /<button type="button" class="ov-qhit" id="ov-qhit">พบ 2 งาน ↓<\/button>/);
+  assert.match(String(render(state, route({}))), /id="ov-qhit" hidden/);
+  // the list is always there, under the status cards
+  assert.match(out, /<section class="card ov-jobs" id="ov-jobs" aria-label="รายการงาน">/);
+  assert.match(String(render(state, route({}))), /<section class="card ov-jobs idle" id="ov-jobs"/, "a phone hides it until something is picked");
+  assert.doesNotMatch(String(render(state, route({}))), /id="ov-jobs"[^>]*hidden/);
 });
 
 test('sharePct: share of all jobs, small shares stay visible', () => {

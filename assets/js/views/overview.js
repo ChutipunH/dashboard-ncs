@@ -155,7 +155,7 @@ export function dueTpl(scoped, f = {}, today, open = false) {
 const SEARCH_ICON = raw('<svg class="ov-qi" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.4 10.4 3.4 3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>');
 const X_ICON = raw('<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M3 3l6 6M9 3 3 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>');
 const chev = (d) => raw(`<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
-const CHEV_L = chev('M10 3.5 5.5 8l4.5 4.5'), CHEV_R = chev('M6 3.5 10.5 8 6 12.5');
+const CHEV_R = chev('M6 3.5 10.5 8 6 12.5');
 
 export const hasJobs = (f) => !!(f?.khet || f?.group || String(f?.q ?? '').trim());
 const countJobs = (scoped, f) => applyFilters(withoutCancelled(scoped, f), { group: f.group, q: f.q }).length;
@@ -163,25 +163,21 @@ const countJobs = (scoped, f) => applyFilters(withoutCancelled(scoped, f), { gro
 const PHONE_JOBS = 10; // a phone shows the first 10 jobs, then a button for the rest
 
 export function jobsTpl(scoped, f = {}, today, all = false) {
-  if (!hasJobs(f)) return html``;
   const list = applyFilters(withoutCancelled(scoped, f), { group: f.group, q: f.q })
     .sort((a, b) => ORDER[rowGroup(a)] - ORDER[rowGroup(b)] || String(a.startDate || '').localeCompare(String(b.startDate || '')));
   const c = countByGroup(list);
   const title = f.group ? `${f.group === 'cancelled' ? 'งานยกเลิก' : GROUP_LABEL[f.group]}${f.khet ? ` ในเขต ${f.khet}` : ''} · ${list.length} งาน`
-    : f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : `งาน · ${list.length} งาน`;
-  // at most 3 rows; the rest slides sideways (4 cards per row first, so a short list stays one row)
-  const rowsN = Math.min(3, Math.max(1, Math.ceil(list.length / 4)));
+    : f.khet ? `งานในเขต ${f.khet} · ${list.length} งาน` : hasJobs(f) ? `งาน · ${list.length} งาน` : `งานทั้งหมด · ${list.length} งาน`;
   return html`<div class="ov-jobs-head"><h2 class="ov-h">${title}</h2>
     ${list.length && !f.group ? html`<span class="ov-jobs-sum">${GROUP_LABEL.pending} ${c.pending} · ${GROUP_LABEL.collecting} ${c.collecting} · ${GROUP_LABEL.done} ${c.done}</span>` : ''}
-    ${list.length > 4 ? html`<div class="ov-jobs-nav" hidden><button type="button" class="btn" data-jobnav="-1" aria-label="เลื่อนรายการไปทางซ้าย" disabled>${CHEV_L}</button><button type="button" class="btn" data-jobnav="1" aria-label="เลื่อนรายการไปทางขวา">${CHEV_R}</button></div>` : ''}</div>
+</div>
   ${filterChips(f)}
   ${list.length
-    ? html`<div class="ov-jobs-grid${all ? ' all' : ''}" style="--rows:${rowsN}" tabindex="0" aria-label="รายการงาน">${list.map((r) => {
+    ? html`<div class="ov-jobs-grid${all ? ' all' : ''}" tabindex="0" aria-label="รายการงาน">${list.map((r) => {
       const g = rowGroup(r);
       const amt = g === 'cancelled' ? html`<span class="amt off">ไม่นับในยอด</span>`
         : r.total > 0 ? html`<span class="amt">${full(r.total)}</span>` : html`<span class="amt off">ยังไม่มียอด</span>`;
-      return html`<a class="ov-job" href="${buildHash('detail', {}, r.id)}"><b>${r.branchName}</b><span class="badge st-${g}">${GROUP_LABEL[g]}</span>
-        <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small>${amt}</a>`;
+      return html`<a class="ov-job" href="${buildHash('detail', {}, r.id)}"><span class="nm"><b>${r.branchName}</b> <small>${r.branchCode}${r.responsiblePea ? ` · ${r.responsiblePea}` : ''}</small></span><span class="badge st-${g}">${GROUP_LABEL[g]}</span>${amt}</a>`;
     })}</div>
     ${list.length > PHONE_JOBS ? html`<button type="button" class="ov-jobs-more" data-jobsall aria-expanded="${all ? 'true' : 'false'}">${all ? 'ย่อรายการ' : `ดูอีก ${list.length - PHONE_JOBS} งาน`}</button>` : ''}`
     : emptyJobs(f, scoped)}`;
@@ -237,6 +233,7 @@ export function regions(state, f, prov = null, sum = {}) { // sum: { mode, month
     due: String(dueTpl(scoped, f, today, !!sum.dueAll)),
     jobs: String(jobsTpl(scoped, f, today, !!sum.jobsAll)),
     live: hasJobs(f) ? `พบ ${countJobs(scoped, f)} งาน` : '',
+    qhit: `พบ ${countJobs(scoped, f)} งาน ↓`,
     sum: String(khetSumTpl(khetSummary(yearRows, byMonth ? sumMonth : null),
       { mode: byMonth ? 'month' : 'all', month: sumMonth, months: payMonths(yearRows), khet: f.khet || null, today, year: f.year })),
   };
@@ -246,8 +243,7 @@ export function render(state, route) {
   const f = overviewFilters(route?.filters);
   const r = regions(state, f);
   return html`<div class="ov-page">
-<div class="ov-search ov-hop" style="--d:0" id="ov-search">${SEARCH_ICON}<input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off" enterkeyhint="search"><kbd class="ov-kbd" aria-hidden="true">/</kbd></div>
-<section class="card ov-jobs" id="ov-jobs" aria-label="รายการงาน"${hasJobs(f) ? '' : ' hidden'}><div id="ov-jobsbody">${raw(r.jobs)}</div></section>
+<div class="ov-search ov-hop" style="--d:0" id="ov-search">${SEARCH_ICON}<input type="search" id="ov-q" class="ov-q" aria-label="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." placeholder="ค้นหาชื่อสาขา รหัส หรือ กฟฟ." value="${f.q || ''}" autocomplete="off" enterkeyhint="search"><button type="button" class="ov-qhit" id="ov-qhit"${f.q ? '' : ' hidden'}>${r.qhit}</button><kbd class="ov-kbd" aria-hidden="true">/</kbd></div>
 <p class="sr-only" id="ov-jobslive" aria-live="polite" aria-atomic="true">${r.live}</p>
 <section class="card ov-mapcard ov-intro"><div class="ov-mapbox">
   <div id="ov-years">${raw(r.years)}</div>
@@ -255,9 +251,12 @@ export function render(state, route) {
   <div class="ov-maptag" id="ov-maptag"${f.khet ? '' : ' hidden'}>${raw(r.maptag)}</div>
   <div class="ov-hint" id="ov-hint"${f.khet ? ' hidden' : ''}>แตะที่เขตเพื่อซูมและกรองข้อมูล</div></div></div></section>
 <div class="ov-side" id="ov-side">${raw(r.side)}</div>
+<div class="ov-stack">
 <div class="ov-statwrap">
   <div class="ov-statbox" id="ov-status">${raw(r.status)}</div>
   ${statusDefs()}
+</div>
+<section class="card ov-jobs${hasJobs(f) ? '' : ' idle'}" id="ov-jobs" aria-label="รายการงาน"><div id="ov-jobsbody">${raw(r.jobs)}</div></section>
 </div>
 <section class="card ov-duecard ov-hop" style="--d:7" id="ov-due">${raw(r.due)}</section>
 <section class="card ov-sum" id="ov-sum" aria-label="สรุปรายเขต">${raw(r.sum)}</section>
@@ -265,7 +264,7 @@ export function render(state, route) {
 </div>`;
 }
 
-const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', status: '#ov-status', due: '#ov-due', sum: '#ov-sum', jobs: '#ov-jobsbody', live: '#ov-jobslive' };
+const REGION_ID = { years: '#ov-years', maptag: '#ov-maptag', side: '#ov-side', status: '#ov-status', due: '#ov-due', sum: '#ov-sum', jobs: '#ov-jobsbody', live: '#ov-jobslive', qhit: '#ov-qhit' };
 
 let mapInst = null;
 let unbind = null;
@@ -345,9 +344,8 @@ export function mount(root, state, route) {
     if (prev.khet !== cur.khet || prev.year !== cur.year) growth?.update();
     hold();
   };
-  // The job list sits at the top of the page, so a filter that opens, grows or closes it moves everything
-  // below. Keep the reader's place instead: the control they pressed (or the first card in view, once they
-  // are below the search box) stays where it was on screen.
+  // A filter can change how tall the boxes are and move what is below them. Keep the reader's place: the
+  // control they pressed (or the first card in view, once they are below the search box) stays where it was.
   let anchorSel = null;
   const ANCHORS = ['.ov-mapcard', '.ov-rev', '.ov-khetcard', '.ov-statwrap', '.ov-duecard', '.ov-sum', '.ov-growth'];
   function holdPlace(sel) {
@@ -394,7 +392,8 @@ export function mount(root, state, route) {
     shown = next;
     const tag = $('#ov-maptag'); if (tag) tag.hidden = !cur.khet;
     const hint = $('#ov-hint'); if (hint) hint.hidden = !!cur.khet;
-    const jobs = $('#ov-jobs'); if (jobs) jobs.hidden = !hasJobs(cur);
+    const hit = $('#ov-qhit'); if (hit) hit.hidden = !String(cur.q ?? '').trim();
+    $('#ov-jobs')?.classList.toggle('idle', !hasJobs(cur)); // a phone shows the list only once something is picked
     syncJobs();
     syncSum();
   }
@@ -408,19 +407,11 @@ export function mount(root, state, route) {
     sc.classList.toggle('more', over && sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
   }
 
-  // the sliding job list: arrows show only when it overflows; the far edge fades while more lies beyond
+  // the job list scrolls inside its box: the bottom edge fades while more lies below
   function syncJobs() {
     const grid = root.querySelector('.ov-jobs-grid');
-    const navEl = root.querySelector('.ov-jobs-nav');
     if (!grid) return;
-    const over = grid.scrollWidth > grid.clientWidth + 2;
-    const atStart = grid.scrollLeft <= 2, atEnd = grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 2;
-    grid.classList.toggle('more', over && !atEnd);
-    if (navEl) {
-      navEl.hidden = !over;
-      navEl.querySelector('[data-jobnav="-1"]').disabled = atStart;
-      navEl.querySelector('[data-jobnav="1"]').disabled = atEnd;
-    }
+    grid.classList.toggle('more', grid.scrollTop + grid.clientHeight < grid.scrollHeight - 2);
   }
 
   // cards that start below the fold rise in once when scrolled to; content stays visible without JS
@@ -449,12 +440,6 @@ export function mount(root, state, route) {
     if (col && root.contains(col)) { if (!col.disabled) { anchorSel = `.ov-col[data-khet="${col.dataset.khet}"]`; change({ khet: col.dataset.khet }); } return; }
     const g = e.target.closest('[data-group]');
     if (g && root.contains(g)) { anchorSel = g.closest('#ov-status') ? `#ov-status [data-group="${g.dataset.group}"]` : null; change({ group: g.dataset.group }); return; }
-    const nav = e.target.closest('[data-jobnav]');
-    if (nav && root.contains(nav)) {
-      const grid = root.querySelector('.ov-jobs-grid');
-      grid?.scrollBy({ left: Number(nav.dataset.jobnav) * grid.clientWidth * 0.9, behavior: reduced ? 'auto' : 'smooth' });
-      return;
-    }
     const sk = e.target.closest('[data-sumkhet]');
     if (sk && root.contains(sk)) { anchorSel = `[data-sumkhet="${sk.dataset.sumkhet}"]`; change({ khet: sk.dataset.sumkhet }); return; }
     const cl = e.target.closest('[data-clear]');
@@ -481,6 +466,8 @@ export function mount(root, state, route) {
   };
   const q = $('#ov-q');
   const onInput = (e) => change({ q: e.target.value });
+  const hitBtn = $('#ov-qhit');
+  const onHit = () => $('#ov-jobs')?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }); // only when pressed
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
   const onScroll = (e) => {
@@ -502,11 +489,12 @@ export function mount(root, state, route) {
   addEventListener('resize', onResize);
   document.addEventListener('keydown', onKey);
   q?.addEventListener('input', onInput);
-  unbind = () => { if (slot && searchBox?.parentNode === slot) slot.replaceChildren(); root.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
+  hitBtn?.addEventListener('click', onHit);
+  unbind = () => { hitBtn?.removeEventListener('click', onHit); if (slot && searchBox?.parentNode === slot) slot.replaceChildren(); root.removeEventListener('scroll', onScroll, true); removeEventListener('resize', onResize); document.removeEventListener('keydown', onKey); root.removeEventListener('click', onClick); root.removeEventListener('change', onChange); q?.removeEventListener('input', onInput); };
   saveReturn = () => {
     try {
       ss?.setItem(RETURN_KEY, JSON.stringify({ key: buildHash('overview', cur), at: Date.now(), y: scrollY,
-        x: root.querySelector('.ov-jobs-grid')?.scrollLeft || 0, sx: root.querySelector('.ov-sum-scroll')?.scrollLeft || 0,
+        x: root.querySelector('.ov-jobs-grid')?.scrollTop || 0, sx: root.querySelector('.ov-sum-scroll')?.scrollLeft || 0,
         ui: { mode: sumUi.mode, month: sumUi.month, dueAll: sumUi.dueAll, jobsAll: sumUi.jobsAll } }));
     } catch { /* storage full or blocked: Back starts at the top */ }
   };
@@ -525,7 +513,7 @@ export function mount(root, state, route) {
   if (snap) {
     const restore = () => {
       scrollTo(0, snap.y || 0);
-      const g = root.querySelector('.ov-jobs-grid'); if (g) g.scrollLeft = snap.x || 0;
+      const g = root.querySelector('.ov-jobs-grid'); if (g) g.scrollTop = snap.x || 0;
       const sc = root.querySelector('.ov-sum-scroll'); if (sc) sc.scrollLeft = snap.sx || 0;
       syncJobs(); syncSum();
     };
