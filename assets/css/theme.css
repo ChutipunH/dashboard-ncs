@@ -603,12 +603,18 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .tk-k:hover{background:rgba(130,236,228,.07)}
 .tk-k.on{background:rgba(130,236,228,.16);color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
 .tk-k.z{color:#6f8a87}
-.tk-kbar{grid-column:1/-1;display:flex;gap:1px;height:4px;border-radius:2px;overflow:hidden;background:rgba(255,255,255,.06)}
-.tk-kbar i{display:block}
-.tk-main{display:flex;flex-direction:column;gap:6px;padding:8px 18px 8px;min-width:0;overflow-x:auto}
-.tk-head{display:flex;align-items:baseline;gap:14px}
+/* positioned, so screen-reader text inside the scrolling tables stays inside it too */
+.tk-main{position:relative;display:flex;flex-direction:column;gap:6px;padding:8px 18px 4px;min-width:0;overflow-x:auto}
+.tk-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;row-gap:2px}
 .tk-head h1{margin:0;font-size:19px;font-weight:700}
 .tk-head span{font-size:13px;color:#9fc0bc}
+/* the page's answer, second only to the title: how many jobs to push in this view */
+.tk-head .tk-push{font-size:15px;font-weight:600;color:#e9fffc}
+.tk-head .tk-push>b{font-size:19px;color:#fff;font-variant-numeric:tabular-nums}
+.tk-head .tk-push>span{font-size:13px;font-weight:400;color:#9fc0bc}
+.tk-head .tk-push em{font-style:normal}
+.tk-head .tk-push.calm{color:#5cffd8;font-weight:500}
+.tk-head .tk-asof{margin-left:auto;font-size:12px;color:#7d9a97}
 .tk-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .tk-card{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;background:rgba(12,32,38,.86);border:1px solid rgba(130,236,228,.18);border-radius:12px;padding:6px 14px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .tk-card span{font-size:13px;color:#c4d6d4}
@@ -636,13 +642,15 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-t thead tr:first-child>:first-child{border-top-left-radius:12px}.tk-t thead tr:first-child>:last-child{border-top-right-radius:12px}
 .tk-t>:last-child>tr:last-child>:first-child{border-bottom-left-radius:12px}.tk-t>:last-child>tr:last-child>:last-child{border-bottom-right-radius:12px}
 .tk-t th,.tk-t td{padding:5px 9px;text-align:center;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.06)}
-.tk-t thead th{font-size:12px;font-weight:600;color:#a9c9c5;background:#0e252b;padding-top:4px;padding-bottom:4px}
+.tk-t thead th{font-size:12px;font-weight:600;color:#a9c9c5;background:#0e252b;padding-top:2px;padding-bottom:2px}
+.tk-sum thead th{padding-top:4px;padding-bottom:4px}
 /* column headers open a menu (sort, and tick which values to keep), like a filter in Excel.
    ▾ faint until hovered; the sort in force shows ↑ ↓ lit; a filter in force lights the label with a funnel */
 .tk-hm{position:relative;display:inline-block}
-.tk-sort{color:inherit;display:inline-flex;align-items:center;gap:3px;border-radius:6px;padding:1px 4px;margin:-1px -4px;cursor:pointer;list-style:none;user-select:none}
+.tk-sort{color:inherit;display:inline-flex;align-items:center;gap:3px;min-height:24px;border-radius:6px;padding:0 6px;margin:-2px -6px;cursor:pointer;list-style:none;user-select:none;
+  background:rgba(130,236,228,.05);box-shadow:inset 0 0 0 1px rgba(130,236,228,.12)}
 .tk-sort::-webkit-details-marker{display:none}
-.tk-sort i{font-style:normal;font-size:11px;opacity:.35;transition:opacity .15s ease}
+.tk-sort i{font-style:normal;font-size:11px;opacity:.7;transition:opacity .15s ease}
 .tk-sort:hover,.tk-hm[open]>.tk-sort{color:#e9fffc;background:rgba(130,236,228,.1)}.tk-sort:hover i,.tk-hm[open]>.tk-sort i{opacity:.85}
 .tk-sort.on,.tk-sort.fil{color:var(--accent)}.tk-sort.on i{opacity:1}
 .tk-sort .fn{margin-left:1px}
@@ -662,6 +670,14 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-menu hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:5px 2px}
 .tk-mnote{font-size:11.5px;color:#7f9e9b;padding:3px 8px 4px}
 .tk-none td{color:#9fc0bc;padding:18px 9px!important}
+/* the folded จ่ายไฟแล้ว jobs: one quiet line under the table that opens them in place */
+.tk-more td{padding:0!important;border-bottom:0;text-align:left}
+.tk-more a{display:flex;align-items:center;gap:7px;min-height:28px;padding:0 12px;color:#9fc0bc;text-decoration:none;font-size:12.5px}
+.tk-more a svg{transition:transform .2s ease}
+.tk-more.open a svg{transform:rotate(90deg)}
+.tk-tbox.dense .tk-more a{min-height:var(--rowh)}
+.tk-more a:hover{color:#e9fffc;background:rgba(130,236,228,.06)}
+.tk-more a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
 .tk-t .l{text-align:left}.tk-t .r{text-align:right}
 .tk-t td.n{color:#7d9a97;width:26px}
 .tk-t td.nm a{color:#fff;text-decoration:none}
@@ -673,7 +689,7 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-t tr.lvr-warn td.n{box-shadow:inset 3px 0 0 #ffd27a}
 .tk-t.dense{font-size:12.5px}
 /* job tables: a box that holds the unfiltered height (rows × row height + header) and set column widths */
-.tk-tbox{--rowh:33px;min-height:calc(28px + var(--rows) * var(--rowh));background:rgba(8,24,29,.9);border-radius:12px}
+.tk-tbox{--rowh:33px;min-height:calc(26px + var(--rows) * var(--rowh));background:rgba(8,24,29,.9);border-radius:12px}
 .tk-tbox.dense{--rowh:21.75px}
 @media (min-height:1000px){.tk-tbox.dense{--rowh:27.75px}}
 .tk-tbox>.tk-t{background:none}
@@ -691,24 +707,27 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .tk-steps i.now{background:#eafffb}
 .tk-dot{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;margin:0 1.5px;vertical-align:middle}
 .tk-dot svg{width:16px;height:16px;display:block}
-.tk-dot.paid{background:var(--c-done)}.tk-dot.wait{background:var(--c-progress)}.tk-dot.unb{background:var(--c-pending)}
+/* one neutral fill: the icon says the state, so yellow and teal on this page mean urgency only */
+.tk-dot.paid,.tk-dot.wait,.tk-dot.unb{background:#b9cfcc}
 .tk-dot.none{background:transparent;border:1.5px dashed rgba(255,255,255,.3);width:14px;height:14px}
 .tk-legend .tk-dot{margin:0 3px 0 6px}
 .tk-pill{display:inline-block;min-width:52px;padding:0 8px;border-radius:6px;font-weight:600;line-height:1.4;text-align:center;vertical-align:middle}
+.tk-pill .ic{width:11px;height:11px;margin:0 3px 0 -3px;vertical-align:-1px}
 .tk-pill.lv-ok{background:rgba(92,255,216,.12)}.tk-pill.lv-warn{background:rgba(255,210,122,.16)}.tk-pill.lv-late{background:rgba(255,92,114,.2);color:#ffb3bd}
 .tk-t td.wait .tk-plain{color:#c4d6d4}
 .tk-t td.due .tk-date{display:inline-block;min-width:72px}
 .tk-t td.due .tk-pill,.tk-t td.due small{margin-left:6px}
 .tk-t td.due small{font-size:11.5px}
+.tk-t td.due .tk-built{display:block;margin:0;line-height:1.2}
 .tk-split{display:grid;grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:14px;align-items:start}
 .tk-sum th,.tk-sum td{padding-top:6px;padding-bottom:6px}
-.tk-sum tbody tr.z td,.tk-sum tbody tr.z th{color:#5f7a77}
+.tk-sum tbody tr.z td,.tk-sum tbody tr.z th{color:#6f8a87}
 .tk-sum tbody th a{color:#e9fffc;text-decoration:none;font-weight:600}
 .tk-sum tfoot th,.tk-sum tfoot td{font-weight:700;color:var(--accent);background:#10292f;border-top:1px solid rgba(130,236,228,.4);border-bottom:0}
 .tk-urgent h2{margin:0 0 6px;font-size:15px}
 .tk-urgent h2 span{margin-left:8px;font-size:12.5px;font-weight:400;color:#9fc0bc}
 .tk-empty{padding:30px;text-align:center;color:#9fc0bc;background:rgba(8,24,29,.9);border-radius:12px}
-.tk-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12px;color:#9fc0bc}
+.tk-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12px;color:#9fc0bc;background:rgba(8,24,29,.9);border-radius:12px;padding:3px 12px;row-gap:2px}
 .tk-foot .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:currentColor}
 .tk-rule{color:#7d9a97}
 .tk-gap{flex:1}
@@ -721,6 +740,12 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
   .tk-cards{grid-template-columns:1fr 1fr}
   .tk-split{grid-template-columns:1fr}
   .tk-narrow{display:block;order:-1;margin:0;padding:8px 14px;font-size:12px;color:#ffe2a8;background:rgba(255,210,122,.1)}
+  /* the job table keeps its columns readable and scrolls sideways, the branch name staying in view */
+  .tk-tbox{position:relative;overflow-x:auto}
+  .tk-jobs{min-width:1040px}.tk-jobs.short{min-width:760px}
+  .tk-jobs td.nm,.tk-jobs th:nth-child(2){position:sticky;left:0;z-index:1;background:#08181d}
+  .tk-jobs thead th:nth-child(2){z-index:3;background:#0e252b}
+  .tk-more a{position:sticky;left:0;width:max-content}
 }
 
 /* ===== page change (ภาพรวม ↔ ติดตามงาน ↔ a job): the page area glides in from the side it comes from.

@@ -33,6 +33,7 @@ export function parseHash(hash) {
       if (['asc', 'desc'].includes(p.get('dir'))) f.dir = p.get('dir');
     }
     for (const k of TRACK_FILTERS) { const v = colList(p.get(k)); if (v) f[k] = v; }
+    if (p.get('done') === '1') f.done = '1';
     return { view: 'track', id: null, filters: f };
   }
   if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
@@ -60,6 +61,8 @@ export function buildHash(view, filters = {}, id = null) {
       if (['asc', 'desc'].includes(filters?.dir)) p.set('dir', filters.dir);
     }
     for (const k of TRACK_FILTERS) { const v = colList(filters?.[k]); if (v) p.set(k, v); }
+    // the finished jobs (จ่ายไฟแล้ว) folded under the table are shown
+    if (String(filters?.done ?? '') === '1') p.set('done', '1');
     const q = String(p);
     return '#/track' + (q ? '?' + q : '');
   }
