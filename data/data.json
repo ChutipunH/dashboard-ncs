@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T08:50:21.1749731Z",
+  "generated_at": "2026-12-23T09:05:20.9277434Z",
   "rows": [
     {
       "actual_completion_date": "46204",
@@ -4499,7 +4499,7 @@
       "inv_y1": "",
       "inv_y2": "",
       "inv_y3": "",
-      "khet": "",
+      "khet": "กฟก.2",
       "lat": "",
       "lng": "",
       "move_in": "",
@@ -4512,7 +4512,7 @@
       "power_on": "0",
       "ref": "รอหนังสือ",
       "ref_date": "",
-      "responsible_pea": "",
+      "responsible_pea": "กฟส.แหลมฉบัง",
       "st_y1": "รอออกใบแจ้งหนี้",
       "st_y2": "รอออกใบแจ้งหนี้",
       "st_y3": "รอออกใบแจ้งหนี้",
