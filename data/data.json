@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-25T03:21:23.5630292Z",
+  "generated_at": "2026-12-25T03:36:23.9293150Z",
   "rows": [
     {
       "actual_completion_date": "46204",
@@ -4567,7 +4567,7 @@
       "inv_y1": "",
       "inv_y2": "",
       "inv_y3": "",
-      "khet": "",
+      "khet": "กฟต.1",
       "lat": "12.552096",
       "lng": "99.912047",
       "move_in": "",
@@ -4580,7 +4580,7 @@
       "power_on": "0",
       "ref": "รอหนังสือ",
       "ref_date": "",
-      "responsible_pea": "",
+      "responsible_pea": "กฟส.หัวหิน",
       "st_y1": "รอออกใบแจ้งหนี้",
       "st_y2": "รอออกใบแจ้งหนี้",
       "st_y3": "รอออกใบแจ้งหนี้",
