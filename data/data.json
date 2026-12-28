@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-28T16:53:58.6713081Z",
+  "generated_at": "2026-12-28T17:08:59.1405688Z",
   "rows": [
     {
       "actual_completion_date": "46204",
@@ -1561,7 +1561,7 @@
       "pay_y2": "46332",
       "pay_y3": "46332",
       "photo_uploaded": "",
-      "power_on": "0",
+      "power_on": "1",
       "ref": "CJ-LAWP-2569-LT-805 ครั้งที่ 13",
       "ref_date": "46295",
       "responsible_pea": "กฟส.ถลาง",
