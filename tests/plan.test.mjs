@@ -26,15 +26,16 @@ const one = (o, t = today) => { const p = planOf([job(o)], t); return { b: p.bra
 
 const barList = (b) => b.bars.map((x) => [x.step, x.kind, toIso(x.from), toIso(x.to)]);
 
-test('columns: weeks start on Monday, months are whole across a new year, days are 28; today is always in', () => {
+test('columns: weeks start on Monday, months are whole across a new year, days run from the letter to the target; today is always in', () => {
   const { branches } = planOf([job({ refDate: '2026-11-04', targetDate: '2027-02-10' })], today);
-  const w = buildColumns('week', branches, null, today);
+  const w = buildColumns('week', branches, today);
   assert.equal(toIso(w[0].from), '2026-11-02');
   assert.equal(toIso(w.at(-1).to), '2027-02-21');
-  assert.deepEqual(buildColumns('month', branches, null, today).map((c) => toIso(c.from).slice(0, 7)), ['2026-11', '2026-12', '2027-01', '2027-02']);
-  assert.equal(buildColumns('day', branches, toDay('2026-12-14'), today).length, 28);
+  assert.deepEqual(buildColumns('month', branches, today).map((c) => toIso(c.from).slice(0, 7)), ['2026-11', '2026-12', '2027-01', '2027-02']);
+  const d = buildColumns('day', branches, today);
+  assert.deepEqual([toIso(d[0].from), toIso(d.at(-1).to), d.length], ['2026-11-04', '2027-02-11', 100]);
   const old = planOf([job({ refDate: '2026-10-01', targetDate: '2026-11-01' })], today).branches;
-  assert.ok(buildColumns('week', old, null, today).at(-1).to >= toDay(today));
+  assert.ok(buildColumns('week', old, today).at(-1).to >= toDay(today));
 });
 
 test('bars follow the dates in Excel and stop at today, whatever the target', () => {
@@ -87,7 +88,7 @@ test('page: link, table, filters, warnings and escaping', () => {
   assert.match(out, /ข้อมูลที่ควรตรวจ 1 รายการ/);
   assert.match(out, /class="pc now" aria-current="date"/);
   const plan = planOf(rows, today);
-  const body = (o) => String(bodyTpl(plan, { ...freshUi(today), ...o }, today));
+  const body = (o) => String(bodyTpl(plan, { ...freshUi(), ...o }, today));
   assert.equal((body({ khet: 'กฟต.2' }).match(/<th scope="row"/g) || []).length, 1);
   assert.match(body({ q: 'ไม่มีจริง' }), /ไม่พบสาขาตามเงื่อนไข/);
   for (const view of ['month', 'day']) assert.match(body({ view }), new RegExp(`class="pl-t ${view}"`));
@@ -95,7 +96,7 @@ test('page: link, table, filters, warnings and escaping', () => {
 
 test('a row shows the name, bars with step names and the power-on mark; no khet, date or status columns', () => {
   const rows = [job({ refDate: '2026-11-20', firstTargetDate: '2027-01-31', targetDate: '2027-02-11' })];
-  const out = String(bodyTpl(planOf(rows, today), freshUi(today), today));
+  const out = String(bodyTpl(planOf(rows, today), freshUi(), today));
   assert.match(out, /class="pl-bar st1 p-doing"[^>]*><span>ออกใบแจ้งหนี้<\/span>/);
   assert.match(out, /class="pl-bolt p-target" role="img" aria-label="กำหนดจ่ายไฟ [^"]*เลื่อนช้าลง 11 วัน · กำหนดเดิม 31 ม\.ค\. 70"/);
   assert.match(out, /class="pl-first"/);

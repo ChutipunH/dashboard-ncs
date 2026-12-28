@@ -5,7 +5,7 @@ import { thaiDate } from '../format.js';
 import { applyFilters, buildHash } from '../filters.js';
 import { KHETS, NO_KHET, isCancelled, isPowered } from '../rules.js';
 import { thaiMonth } from '../growth.js';
-import { PLAN_STEPS, buildBranches, buildColumns, placeOf, toDay, toIso, monday } from '../plan.js';
+import { PLAN_STEPS, buildBranches, buildColumns, placeOf, toDay, toIso } from '../plan.js';
 
 const VIEWS = [['month', 'เดือน'], ['week', 'สัปดาห์'], ['day', 'วัน']];
 const STATUSES = [['', 'ทุกสถานะ'], ['late', 'ช้ากว่าเดิม'], ['ontrack', 'ไม่ช้า']];
@@ -28,7 +28,7 @@ export function planOf(rows, today) {
   return { ...buildBranches(jobs, today), cancelled: rows.filter(isCancelled).length };
 }
 
-export const freshUi = (today) => ({ view: 'week', dayStart: monday(toDay(today)) - 14, q: '', khet: '', status: '', sort: 'target' });
+export const freshUi = () => ({ view: 'week', q: '', khet: '', status: '', sort: 'target' });
 
 const pct = (n) => `${+(n * 100).toFixed(3)}%`;
 function stripTpl(b, cols, today) {
@@ -45,7 +45,7 @@ function stripTpl(b, cols, today) {
 
 export function tableTpl(list, ui, today) {
   const T = toDay(today);
-  const cols = buildColumns(ui.view, list, ui.dayStart, today);
+  const cols = buildColumns(ui.view, list, today);
   const now = (c) => c.from <= T && T <= c.to;
   const th = (c) => html`<th scope="col" class="pc${now(c) ? ' now' : ''}"${now(c) ? raw(' aria-current="date"') : ''} title="${now(c) ? `วันนี้ ${day(T)}` : ''}">${ui.view === 'month' ? monthOf(c.from) : dayOfMonth(c.from)}</th>`;
   const groups = [];
@@ -71,10 +71,9 @@ export function bodyTpl(plan, ui, today) {
   const found = new Set(applyFilters(inKhet.map((b) => b.job), { q: ui.q }).map((r) => r.id));
   const list = inKhet.filter((b) => found.has(b.id) && (!ui.status || b.status === ui.status)).sort((a, b) => SORTERS[ui.sort](a, b) || byName(a, b));
   const n = (fn) => inKhet.filter(fn).length;
-  const kpi = (label, v, cls = '') => html`<div class="pl-kpi ${cls}"><span>${label}</span><b>${v}</b></div>`;
+  const kpi = (label, v) => html`<div class="pl-kpi"><span>${label}</span><b>${v}</b></div>`;
   return html`<div class="pl-kpis">
     ${kpi('ยังไม่จ่ายไฟ', inKhet.length)}
-    ${kpi('ช้ากว่ากำหนดเดิม', n((b) => b.status === 'late'), 'late')}
     ${kpi('กำหนดใน 30 วัน', n((b) => b.target >= T && b.target <= T + 30))}
   </div>
   ${list.length ? html`<div class="pl-box" tabindex="0" role="region" aria-label="ตารางแผนงาน เลื่อนได้">${tableTpl(list, ui, today)}</div>` : html`<div class="tk-empty">ไม่พบสาขาตามเงื่อนไข</div>`}`;
@@ -91,14 +90,13 @@ let ui = null;    // the controls, kept while the site is open (a job page and b
 let place = null; // where the page was when a branch was opened
 
 export function render(state) {
-  ui ??= freshUi(state.today);
+  ui ??= freshUi();
   const plan = planOf(state.rows, state.today);
   const khets = [['', 'ทุกเขต'], ...KHETS.map((k) => [k, k]), ...(plan.branches.some((b) => !b.job.khet) ? [[NO_KHET, NO_KHET]] : [])];
   return html`<div class="pl-page">
   <div class="pl-head"><h1>แผนงาน</h1><span>เฉพาะสาขาที่ยังไม่จ่ายไฟ · วันนี้ ${thaiDate(state.today)}</span></div>
   <div class="pl-tools g-tools">
     <div class="seg" data-seg="plan" role="group" aria-label="ช่วงเวลาต่อช่อง">${VIEWS.map(([v, t]) => html`<button type="button" data-v="${v}" class="${v === ui.view ? 'on' : ''}" aria-pressed="${v === ui.view}">${t}</button>`)}</div>
-    <span class="pl-nav"${ui.view === 'day' ? '' : raw(' hidden')}><button type="button" data-move="-28" aria-label="ย้อนกลับ 28 วัน">‹</button><button type="button" data-move="28" aria-label="ถัดไป 28 วัน">›</button></span>
     <input type="search" data-ui="q" value="${ui.q}" placeholder="ค้นหาสาขา รหัส หรือ กฟฟ." aria-label="ค้นหาสาขา รหัส หรือ กฟฟ." autocomplete="off">
     ${select('khet', 'กรองตามเขต', khets, ui.khet)}${select('status', 'กรองตามสถานะ', STATUSES, ui.status)}${select('sort', 'เรียงลำดับ', SORTS, ui.sort)}
   </div>
@@ -115,10 +113,10 @@ export function mount(root, state) {
   if (!root?.querySelector) return;
   const plan = planOf(state.rows, state.today);
   const box = () => root.querySelector('.pl-box');
-  // bring today into view, a few columns of the past beside it
+  // bring today into view with some of the past beside it: half the screen when a column is one day
   const toToday = () => {
     const b = box(), now = b?.querySelector('th.now'), name = b?.querySelector('th.pn');
-    if (now) b.scrollLeft = now.offsetLeft - name.offsetWidth - Math.min(4 * now.offsetWidth, b.clientWidth / 5);
+    if (now) b.scrollLeft = now.offsetLeft - name.offsetWidth - (ui.view === 'day' ? (b.clientWidth - name.offsetWidth) / 2 : Math.min(4 * now.offsetWidth, b.clientWidth / 5));
   };
   const redraw = (keep = true) => {
     const at = { x: box()?.scrollLeft ?? 0 };
@@ -132,12 +130,8 @@ export function mount(root, state) {
     if (v) {
       ui.view = v.dataset.v;
       for (const b of v.parentElement.querySelectorAll('button')) { b.classList.toggle('on', b === v); b.setAttribute('aria-pressed', b === v); }
-      root.querySelector('.pl-nav').hidden = ui.view !== 'day';
       redraw(false);
-      return;
     }
-    const m = e.target.closest('[data-move]');
-    if (m) { ui.dayStart += Number(m.dataset.move); redraw(); }
   };
   const onInput = (e) => {
     const k = e.target.dataset?.ui;

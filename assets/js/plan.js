@@ -10,7 +10,7 @@ export const toDay = (s) => {
 };
 const toDate = (n) => new Date(n * DAY);
 export const toIso = (n) => toDate(n).toISOString().slice(0, 10);
-export const monday = (n) => n - ((toDate(n).getUTCDay() + 6) % 7);
+const monday = (n) => n - ((toDate(n).getUTCDay() + 6) % 7);
 
 export const PLAN_STEPS = ['ออกใบแจ้งหนี้', 'ชำระเงิน', 'ก่อสร้าง'];
 
@@ -54,18 +54,17 @@ export function buildBranches(jobs, today) {
   return { branches, warnings };
 }
 
-// the time columns: { from, to } in day numbers. A month or week view covers every branch given;
-// a day view is the 28 days from dayStart.
-export function buildColumns(view, branches, dayStart, today) {
+// the time columns: { from, to } in day numbers, from the first letter to the last target date
+export function buildColumns(view, branches, today) {
   const cols = [];
-  if (view === 'day') {
-    for (let d = dayStart; d < dayStart + 28; d++) cols.push({ from: d, to: d });
-    return cols;
-  }
   if (!branches.length) return cols;
   const all = [toDay(today), ...branches.flatMap((b) => [...b.bars.map((x) => x.from), b.target, b.first])];
   // a little room after the last day for its power-on mark
-  const min = Math.min(...all), max = Math.max(...all) + (view === 'week' ? 6 : 8);
+  const min = Math.min(...all), max = Math.max(...all) + { day: 1, week: 6, month: 8 }[view];
+  if (view === 'day') {
+    for (let d = min; d <= max; d++) cols.push({ from: d, to: d });
+    return cols;
+  }
   if (view === 'week') {
     for (let d = monday(min); d <= max; d += 7) cols.push({ from: d, to: d + 6 });
     return cols;
