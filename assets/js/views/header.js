@@ -18,8 +18,8 @@ export function dataAge(generatedAt, now) {
   return h < 24 ? `ข้อมูลเก่า ${h} ชม.` : `ข้อมูลเก่า ${Math.floor(h / 24)} วัน`;
 }
 
-// the two pages: the overview, and tracking each job's step. A job page marks neither.
-const TABS = [['overview', 'ภาพรวม'], ['track', 'ติดตามงาน']];
+// the pages: the overview, tracking each job's step, and the schedule. A job page marks none.
+const TABS = [['overview', 'ภาพรวม'], ['track', 'ติดตามงาน'], ['plan', 'แผนงาน']];
 export function tabsTpl(view) {
   return html`<nav class="tabs" aria-label="หน้า">${TABS.map(([v, label]) => (v === view
     ? html`<a class="on" href="${buildHash(v, {})}" aria-current="page">${label}</a>`

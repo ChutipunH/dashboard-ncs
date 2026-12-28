@@ -5,12 +5,14 @@ import { headerTpl } from './views/header.js';
 import overview from './views/overview.js';
 import detail from './views/detail.js';
 import track from './views/track.js';
+import plan from './views/plan.js';
 import { installPillSlide } from './views/pillslide.js';
 
 const views = {
   overview,
   detail,
   track,
+  plan,
 };
 
 export const state = { rows: [], generatedAt: '', today: '' };
@@ -47,7 +49,7 @@ function renderHeader() {
 }
 
 // pages in tab order; moving right slides the new page in from the right, moving back from the left
-const PAGE_ORDER = { overview: 0, track: 1, detail: 2 };
+const PAGE_ORDER = { overview: 0, track: 1, plan: 2, detail: 3 };
 let navSeq = 0; // the latest transition; an older one ending must not clear the newer one's flag
 let shownView = null;
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

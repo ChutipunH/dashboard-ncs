@@ -19,9 +19,9 @@ test('header: NCS logo + title, no khet select, no year chips', () => {
   assert.doesNotMatch(o, /ปีงาน|class="chip/);
 });
 
-test('header: two tabs, the open page marked (a job page marks neither)', () => {
+test('header: three tabs, the open page marked (a job page marks none)', () => {
   const ov = String(headerMod.tabsTpl('overview'));
-  assert.match(ov, /<nav class="tabs" aria-label="หน้า"><a class="on" href="#\/" aria-current="page">ภาพรวม<\/a><a href="#\/track">ติดตามงาน<\/a><\/nav>/);
+  assert.match(ov, /<nav class="tabs" aria-label="หน้า"><a class="on" href="#\/" aria-current="page">ภาพรวม<\/a><a href="#\/track">ติดตามงาน<\/a><a href="#\/plan">แผนงาน<\/a><\/nav>/);
   assert.match(String(headerMod.tabsTpl('track')), /<a class="on" href="#\/track" aria-current="page">ติดตามงาน</);
   assert.doesNotMatch(String(headerMod.tabsTpl('detail')), /aria-current/);
   assert.match(hdr('#/', { ...ctx, view: 'overview' }), /<\/div><\/div><nav class="tabs"/, 'tabs follow the brand block, not inside it');

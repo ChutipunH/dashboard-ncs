@@ -36,6 +36,7 @@ export function parseHash(hash) {
     if (p.get('done') === '1') f.done = '1';
     return { view: 'track', id: null, filters: f };
   }
+  if (path === '/plan') return { view: 'plan', id: null, filters: {} };
   if (path !== '' && path !== '/') return { view: 'overview', id: null, filters: {} };
 
   const p = new URLSearchParams(query);
@@ -52,6 +53,7 @@ export function parseHash(hash) {
 
 export function buildHash(view, filters = {}, id = null) {
   if (view === 'detail') return '#/job/' + encodeURIComponent(id ?? '');
+  if (view === 'plan') return '#/plan';
   if (view === 'track') {
     const p = new URLSearchParams();
     if (filters?.khet) p.set('khet', filters.khet);
