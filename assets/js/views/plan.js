@@ -5,7 +5,7 @@ import { thaiDate } from '../format.js';
 import { applyFilters, buildHash } from '../filters.js';
 import { KHETS, NO_KHET, isCancelled, isPowered } from '../rules.js';
 import { thaiMonth } from '../growth.js';
-import { PLAN_STEPS, STANDARD_DAYS, planRows, buildBranches, buildColumns, cellOf, toDay, toIso, monday } from '../plan.js';
+import { PLAN_STEPS, STANDARD_DAYS, planRows, buildBranches, buildColumns, placeOf, barsOf, toDay, toIso, monday } from '../plan.js';
 
 const VIEWS = [['month', 'เดือน'], ['week', 'สัปดาห์'], ['day', 'วัน']];
 const STATUSES = [['', 'ทุกสถานะ'], ['late', 'ช้ากว่าแผน'], ['ontrack', 'ตามแผน']];
@@ -33,16 +33,17 @@ export function planOf(rows, today) {
 
 export const freshUi = (today) => ({ view: 'week', dayStart: monday(toDay(today)) - 14, q: '', khet: '', status: '', sort: 'energize' });
 
-function cellTpl(b, c, view, today) {
-  const { kind, steps, first, last, energize, baseline } = cellOf(b, c, today);
-  if (!kind && !baseline) return html`<td class="pc"></td>`;
-  const tip = [c.from === c.to ? day(c.from) : `${day(c.from)} – ${day(c.to)}`,
-    ...steps.map((s) => `${s.step}. ${PLAN_STEPS[s.step - 1]} ${day(s.start)} – ${day(s.end)}`)];
-  if (energize) tip.push(`คาดว่าจ่ายไฟ ${day(b.energize)}`);
-  if (baseline) tip.push(`กำหนดจ่ายไฟเดิม ${day(b.baseline)}`);
-  const text = energize ? html`${BOLT}${view === 'month' ? ` ${day(b.energize)}` : ''}` : first !== last && view === 'month' ? `${first}–${last}`
-    : kind === 'doing' ? b.current : last; // this week says the step it is at, not the one expected to follow
-  return html`<td class="pc${kind ? ` p-${kind}` : ''}${baseline ? ' p-base' : ''}" title="${tip.join('\n')}">${text}</td>`;
+const pct = (n) => `${+(n * 100).toFixed(3)}%`;
+function stripTpl(b, cols, today) {
+  const T = toDay(today), start = cols[0].from, end = cols.at(-1).to + 1;
+  const inView = (d) => d >= start && d < end;
+  const at = (d) => placeOf(cols, d);
+  const bars = barsOf(b).filter((x) => x.to > start && x.from < end).map((x) => {
+    const s = b.steps[x.step - 1], name = PLAN_STEPS[x.step - 1], left = at(x.from);
+    return html`<div class="pl-bar st${x.step} p-${x.kind}" style="left:${pct(left)};width:${pct(at(x.to) - left)}" title="${x.step}. ${name} ${day(s.start)} – ${day(s.end)}"><span>${name}</span><b aria-hidden="true">${x.step}</b></div>`;
+  });
+  const tip = `คาดว่าจ่ายไฟ ${day(b.energize)} · ${b.label}${b.baseline !== b.energize ? ` · กำหนดเดิม ${day(b.baseline)}` : ''}`;
+  return html`<td class="pl-strip" colspan="${cols.length}">${inView(T) ? html`<i class="pl-now" style="left:${pct(at(T))}"></i>` : ''}${bars}${inView(b.energize) ? html`<div class="pl-bolt p-energize" role="img" aria-label="${tip}" title="${tip}" style="left:${pct(at(b.energize))};width:${pct(cols[0].from === cols[0].to ? 1 / cols.length : 0)}">${BOLT}</div>` : ''}${b.baseline !== b.energize && inView(b.baseline) ? html`<i class="pl-first" title="กำหนดจ่ายไฟเดิม ${day(b.baseline)}" style="left:${pct(at(b.baseline))}"></i>` : ''}</td>`;
 }
 
 export function tableTpl(list, ui, today) {
@@ -57,14 +58,12 @@ export function tableTpl(list, ui, today) {
       if (groups.at(-1)?.key === key) groups.at(-1).n++; else groups.push({ key, n: 1 });
     }
   }
-  const span = groups.length ? raw(' rowspan="2"') : '';
-  const names = html`<th scope="col" class="pn"${span}>สาขา</th>`;
-  const ends = html`<th scope="col" class="pe"${span}>คาดว่าจ่ายไฟ</th><th scope="col" class="ps"${span}>สถานะ</th>`;
+  const names = html`<th scope="col" class="pn"${groups.length ? raw(' rowspan="2"') : ''}>สาขา</th>`;
   const head = groups.length
-    ? html`<tr>${names}${groups.map((g) => html`<th class="pg" colspan="${g.n}"><span>${g.key}</span></th>`)}${ends}</tr><tr>${cols.map(th)}</tr>`
-    : html`<tr>${names}${cols.map(th)}${ends}</tr>`;
-  const body = list.map((b) => html`<tr class="s-${b.status}"><th scope="row" class="pn"><a href="${buildHash('detail', {}, b.id)}" title="${b.name}">${b.name}</a><small>${[b.job?.khet, `ขั้น ${b.current} ${PLAN_STEPS[b.current - 1]}`].filter(Boolean).join(' · ')}</small></th>${cols.map((c) => cellTpl(b, c, ui.view, today))}<td class="pe">${day(b.energize)}</td><td class="ps">${b.label}</td></tr>`);
-  return html`<table class="pl-t ${ui.view}"><caption class="sr-only">แผนงานรายสาขา</caption><thead>${head}</thead><tbody>${body}</tbody></table>`;
+    ? html`<tr>${names}${groups.map((g) => html`<th class="pg" colspan="${g.n}" title="${g.key}">${g.n > 1 ? html`<span>${g.key}</span>` : ''}</th>`)}</tr><tr>${cols.map(th)}</tr>`
+    : html`<tr>${names}${cols.map(th)}</tr>`;
+  const body = list.map((b) => html`<tr><th scope="row" class="pn"><a href="${buildHash('detail', {}, b.id)}" title="${b.name}">${b.name}</a></th>${stripTpl(b, cols, today)}</tr>`);
+  return html`<table class="pl-t ${ui.view}" style="--n:${cols.length}"><caption class="sr-only">แผนงานรายสาขา</caption><colgroup><col class="pn"><col span="${cols.length}"></colgroup><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
 // the part that changes with the controls
@@ -100,15 +99,14 @@ export function render(state) {
   const khets = [['', 'ทุกเขต'], ...KHETS.map((k) => [k, k]), ...(plan.branches.some((b) => !b.job.khet) ? [[NO_KHET, NO_KHET]] : [])];
   return html`<div class="pl-page">
   <div class="pl-head"><h1>แผนงาน</h1><span>เฉพาะสาขาที่ยังไม่จ่ายไฟ · วันนี้ ${thaiDate(state.today)}</span></div>
-  <div class="pl-bar g-tools">
+  <div class="pl-tools g-tools">
     <div class="seg" data-seg="plan" role="group" aria-label="ช่วงเวลาต่อช่อง">${VIEWS.map(([v, t]) => html`<button type="button" data-v="${v}" class="${v === ui.view ? 'on' : ''}" aria-pressed="${v === ui.view}">${t}</button>`)}</div>
     <span class="pl-nav"${ui.view === 'day' ? '' : raw(' hidden')}><button type="button" data-move="-28" aria-label="ย้อนกลับ 28 วัน">‹</button><button type="button" data-move="28" aria-label="ถัดไป 28 วัน">›</button></span>
     <input type="search" data-ui="q" value="${ui.q}" placeholder="ค้นหาสาขา รหัส หรือ กฟฟ." aria-label="ค้นหาสาขา รหัส หรือ กฟฟ." autocomplete="off">
     ${select('khet', 'กรองตามเขต', khets, ui.khet)}${select('status', 'กรองตามสถานะ', STATUSES, ui.status)}${select('sort', 'เรียงลำดับ', SORTS, ui.sort)}
   </div>
-  <p class="pl-key">เลขในช่อง = ขั้นตอนที่ทำในช่วงเวลานั้น ${PLAN_STEPS.map((s, i) => html`<span><b>${i === PLAN_STEPS.length - 1 ? BOLT : i + 1}</b>${s}</span>`)}</p>
   <div id="pl-body">${bodyTpl(plan, ui, state.today)}</div>
-  <div class="pl-legend"><span><i class="p-done"></i>ดำเนินการแล้ว</span><span><i class="p-doing"></i>กำลังทำ</span><span><i class="p-plan"></i>แผน</span><span><i class="p-energize">${BOLT}</i>คาดว่าจ่ายไฟ</span><span><i class="p-base"></i>กำหนดจ่ายไฟเดิม</span></div>
+  <div class="pl-legend"><span><i class="p-done"></i>ดำเนินการแล้ว</span><span><i class="p-doing"></i>กำลังทำ</span><span><i class="p-plan"></i>ยังไม่ถึง</span><span><i class="p-energize">${BOLT}</i>คาดว่าจ่ายไฟ</span><span><i class="pl-first"></i>กำหนดจ่ายไฟเดิม</span><span>แถบสั้นใช้เลขแทนชื่อ: ${PLAN_STEPS.slice(0, -1).map((s, i) => `${i + 1} ${s}`).join(' · ')}</span></div>
   <p class="pl-note">"ช้า" คือวันที่คาดว่าจ่ายไฟเทียบกับกำหนดจ่ายไฟเดิม (Target Date แรกที่ระบบได้รับ ตั้งแต่ 19 ธ.ค. 69) · ออกใบแจ้งหนี้และชำระเงินใช้แผนมาตรฐานขั้นละ ${STANDARD_DAYS} วัน นับจากวันที่ได้รับหนังสือ · เริ่มก่อสร้างเมื่อชำระครบ · นับวันปฏิทิน · ไม่รวมงานยกเลิก${plan.cancelled ? ` (${plan.cancelled} งาน)` : ''}</p>
   ${warnTpl(plan.warnings)}
 </div>`;

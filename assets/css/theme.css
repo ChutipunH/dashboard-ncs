@@ -17,10 +17,13 @@ body{background:var(--bg);color:#fff;font-family:'IBM Plex Sans Thai',system-ui,
   linear-gradient(180deg,rgba(3,8,12,.55) 0%,rgba(3,8,12,.3) 45%,rgba(3,8,12,.65) 100%),
   url(../img/bg-network-1280.jpg) 40% 60%/cover no-repeat,var(--bg)}}
 
-.shell{position:relative;z-index:1;max-width:1360px;margin:0 auto;padding:18px 14px 32px}
-.hd{margin-bottom:12px}
+/* the header runs the full width on every page, so nothing in it moves when the page changes; only the
+   page under it is narrower or full width */
+html{scrollbar-gutter:stable}
+.shell{position:relative;z-index:1;padding:8px 14px 32px}
+#app{max-width:1332px;margin:12px auto 0}
 .brand{display:flex;align-items:center;gap:12px}
-.brand img{display:block;filter:drop-shadow(0 4px 8px rgba(46,212,199,.3))}
+.brand img{display:block;width:44px;height:auto;filter:drop-shadow(0 4px 8px rgba(46,212,199,.3))}
 .hd h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.3px}
 .hd small{font-size:12px;color:#b4cfcc;display:block;margin-top:2px}
 .live{display:inline-flex;align-items:center;gap:6px;margin-left:10px;opacity:1;font-weight:600}
@@ -594,38 +597,34 @@ button.ov-unknown[aria-pressed="true"]{color:#fff;border-color:var(--accent);bac
 .hd-tools .ov-search{width:100%;max-width:620px}
 .hd-tools .ov-q{padding:10px 42px 10px 40px;font-size:14.5px;border-radius:12px}
 .tabs{display:flex;gap:6px;align-self:center;padding-bottom:6px}
-.tabs a{padding:8px 14px;border-radius:10px;color:#7f9e9b;text-decoration:none;font-size:15px;font-weight:500;white-space:nowrap;transition:color .2s ease,text-shadow .2s ease}
+.tabs a{padding:8px 14px;border-radius:10px;color:#7f9e9b;text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap;transition:color .2s ease,text-shadow .2s ease}
 .tabs a:not(.on):hover{color:#d6ebe8}
-/* the open page: plain text, lit from within */
-.tabs a.on{color:#c9fff5;font-weight:700;text-shadow:0 0 6px rgba(92,255,216,.9),0 0 16px rgba(92,255,216,.55),0 0 30px rgba(92,255,216,.3)}
+/* the open page: plain text, lit from within (the same weight as the others, so no tab changes width) */
+.tabs a.on{color:#c9fff5;text-shadow:0 0 6px rgba(92,255,216,.9),0 0 16px rgba(92,255,216,.55),0 0 30px rgba(92,255,216,.3)}
 .tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:0}
 @media (pointer:coarse){.tabs a{padding:12px 16px}}
-/* a computer screen: the header (logo, tabs, search) stays on screen while the page scrolls (overview, a job,
-   ติดตามงาน when it runs past one screen), on a frosted strip the width of the window; a phone keeps it in the
-   page (two rows would cost too much screen) */
+@media (min-width:761px){.hd{height:73px;margin-top:-8px;padding-top:8px}}
+/* a computer screen: the header (logo, tabs, search) stays on screen while the page scrolls, on a frosted
+   strip the width of the window; a phone keeps it in the page (two rows would cost too much screen) */
 @media (min-width:900px){
-  .shell:has(.ov-page,.dt-page,.tk-page,.pl-page) .hd{position:sticky;top:0;z-index:1100}
-  .shell:has(.ov-page,.dt-page) .hd{margin:-18px 0 12px;padding:12px 0 8px}
-  .ov-page>*,.ov-side>*,.dt-page>*{scroll-margin-top:100px} /* a card scrolled to is not hidden under it */
-  .shell:has(.tk-page,.pl-page) .hd{margin-top:-8px;padding-top:8px} /* same height as before: the page still fits one screen */
-  .shell:has(.ov-page,.dt-page,.tk-page,.pl-page) .hd::before{content:"";position:absolute;inset:0 auto 0 50%;width:100vw;transform:translateX(-50%);z-index:-1;
+  .hd{position:sticky;top:0;z-index:1100}
+  .ov-page>*,.ov-side>*,.dt-page>*{scroll-margin-top:88px} /* a card scrolled to is not hidden under it */
+  .hd::before{content:"";position:absolute;inset:0 -14px;z-index:-1;
     background:rgba(3,10,14,.78);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid rgba(130,236,228,.14)}
 }
-/* narrow screens: logo, then the search, then the tabs */
+/* narrow screens: logo, then the tabs, then the search (last, so the tabs stay put on pages without one) */
 @media (max-width:760px){
   .hd{flex-wrap:wrap}
   .hd .brand{flex:1 1 100%;padding-bottom:0}
-  .hd-tools{order:1;flex:1 1 100%;padding-bottom:4px}
+  .hd-tools{flex:1 1 100%;padding-bottom:4px}
   .hd-tools:empty{display:none}
   .hd-tools .ov-search{max-width:none}
-  .tabs{order:2}
 }
 
 /* ===== ติดตามงาน: one landscape screen per khet to capture and send (the site's backdrop behind
    near-opaque panels, so a screenshot still reads cleanly; no motion) ===== */
-.shell:has(.tk-page,.pl-page){max-width:none;padding:8px 14px 0}
-.shell:has(.tk-page,.pl-page) .hd{margin-bottom:0}
-.shell:has(.tk-page,.pl-page) .brand img{width:44px;height:auto}
+.shell:has(.tk-page,.pl-page){padding-bottom:0}
+#app:has(.tk-page,.pl-page){max-width:none;margin-top:0}
 #app>.tk-page,#app>.pl-page{grid-column:1/-1}
 .tk-page{display:grid;grid-template-columns:196px minmax(0,1fr);gap:0;min-height:calc(100vh - 74px)}
 .tk-side{background:rgba(8,24,29,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-right:1px solid rgba(130,236,228,.16);padding:10px 8px}
@@ -793,70 +792,67 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .pl-head{display:flex;align-items:baseline;gap:14px}
 .pl-head h1{margin:0;font-size:19px;font-weight:700}
 .pl-head span{font-size:13px;color:#9fc0bc}
-.pl-bar input,.pl-nav button{font:inherit;font-size:12px;color:#e9fffc;background:rgba(3,12,16,.6);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
-.pl-bar input{width:210px}
-.pl-bar input::placeholder{color:#8fb3b0}
+.pl-tools input,.pl-nav button{font:inherit;font-size:12px;color:#e9fffc;background:rgba(3,12,16,.6);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.pl-tools input{width:210px}
+.pl-tools input::placeholder{color:#8fb3b0}
 .pl-nav{display:inline-flex;gap:4px}.pl-nav[hidden]{display:none}
 .pl-nav button{cursor:pointer;font-size:15px;line-height:1.1}
-.pl-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:13px;color:#c4d6d4}
-.pl-key span{display:inline-flex;align-items:center}
-.pl-key b{display:inline-grid;place-items:center;width:20px;height:18px;border-radius:4px;margin-right:6px;background:#1d5a55;color:#b9f3ea;font-size:12px;font-weight:600}
-.pl-key span:last-child b{background:#5cffd8;color:#03231f}
 #pl-body{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pl-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pl-kpi{display:flex;align-items:baseline;gap:10px;background:rgba(12,32,38,.86);border:1px solid rgba(130,236,228,.18);border-radius:12px;padding:5px 14px}
 .pl-kpi span{font-size:13px;color:#c4d6d4}
 .pl-kpi b{font-size:24px;line-height:1.3}
 .pl-kpi.late b{color:#ff8a9a}
-.pl-box{overflow:auto;max-height:max(320px,calc(100vh - 340px));background:#08181d;border:1px solid rgba(130,236,228,.16);border-radius:12px;overscroll-behavior-x:contain}
-.pl-t{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
-.pl-t th,.pl-t td{height:30px;padding:0 4px;text-align:center;white-space:nowrap;font-weight:400}
-.pl-t thead{position:sticky;top:0;z-index:3}
+.pl-box{overflow:auto;max-height:max(320px,calc(100vh - 292px));background:#08181d;border:1px solid rgba(130,236,228,.16);border-radius:12px;overscroll-behavior-x:contain}
+.pl-t{--name:240px;--col:30px;border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;min-width:calc(var(--name) + var(--n) * var(--col));font-size:12px}
+.pl-t.month{--col:88px}
+.pl-t col.pn{width:var(--name)}
+.pl-t th,.pl-t td{height:32px;padding:0;text-align:center;white-space:nowrap;font-weight:400}
+.pl-t thead{position:sticky;top:0;z-index:4}
 .pl-t thead th{height:24px;color:#a9c9c5;background:#0e252b}
 .pl-t thead .pg{border-left:1px solid rgba(130,236,228,.2);text-align:left}
-.pl-t thead .pg span{position:sticky;left:248px;padding:0 4px}
+.pl-t thead .pg span{position:sticky;left:calc(var(--name) + 8px);padding:0 4px}
 .pl-t thead .now{color:#04181a;background:var(--accent);font-weight:700;border-radius:6px 6px 0 0}
-/* a see-through edge keeps the cells apart */
-.pl-t tbody .pc{min-width:28px;border:1px solid transparent;border-radius:5px;background-clip:padding-box}
-.pl-t.month .pc{min-width:88px}
-.pl-t .pn{position:sticky;left:0;z-index:1;width:240px;min-width:240px;max-width:240px;padding:0 10px;text-align:left;background:#08181d;overflow:hidden;text-overflow:ellipsis}
-.pl-t thead .pn{z-index:2;background:#0e252b}
+.pl-t .pn{position:sticky;left:0;z-index:3;padding:0 10px;text-align:left;background:#08181d;overflow:hidden;text-overflow:ellipsis}
+.pl-t thead .pn{background:#0e252b}
 .pl-t .pn a{color:#fff;font-size:13px;font-weight:500;text-decoration:none}
 .pl-t .pn a:hover{text-decoration:underline;text-underline-offset:3px}
 .pl-t .pn a:focus-visible{outline-offset:-2px}
-.pl-t .pn small{margin-left:7px;font-size:11px;color:#8fb3b0}
-.pl-t .pe{width:98px;min-width:98px;background:#08181d;color:#e9fffc}
-.pl-t .ps{width:130px;min-width:130px;padding:0 10px;background:#08181d;text-align:left;color:#c4d6d4}
-.pl-t thead .pe,.pl-t thead .ps{background:#0e252b;color:#a9c9c5}
-.pl-t .s-late .ps{color:#ff8a9a;font-weight:600}
-.pl-t tbody tr:hover>.pn,.pl-t tbody tr:hover>.pe,.pl-t tbody tr:hover>.ps{background:#0f2a31}
-.p-done{background-color:#1d5a55;color:#b9f3ea}
-.p-doing{background-color:#2f6fc4;color:#fff;font-weight:700!important}
-.p-plan{background-color:#26383c;color:#b4cfcc}
+.pl-t tbody tr:hover>*{background-color:#0f2a31}
+/* one strip per branch: faint column lines, today's line, then the bars placed by their dates */
+.pl-strip{position:relative;overflow:clip;background:repeating-linear-gradient(90deg,rgba(130,236,228,.07) 0 1px,transparent 1px calc(100% / var(--n)))}
+.pl-strip>*{position:absolute}
+.pl-now{top:0;bottom:0;width:2px;margin-left:-1px;background:var(--accent);opacity:.55}
+.pl-bar{top:4px;bottom:4px;border:1px solid transparent;border-width:0 1px;background-clip:padding-box;border-radius:6px;overflow:clip;container-type:inline-size;line-height:24px;text-align:left}
+.pl-bar span,.pl-bar b{position:sticky;left:calc(var(--name) + 8px);display:inline-block;padding:0 8px;font-weight:600}
+/* a bar too short for the step's name shows its number */
+.pl-bar b{display:none;width:100%;padding:0;text-align:center}
+@container (max-width:58px){.pl-bar span{display:none}.pl-bar b{display:block}}
+@container (max-width:88px){.pl-bar.st1 span{display:none}.pl-bar.st1 b{display:block}}
+@container (max-width:9px){.pl-bar b{visibility:hidden}}
+.pl-bolt{top:4px;bottom:4px;min-width:24px;display:grid;place-items:center;border-radius:6px}
+.pl-first{top:0;bottom:0;margin-left:-1px;border-left:2px dashed #ff5c72}
+.p-done{background-color:#1d5a55;color:#c9f7f0}
+.p-doing{background-color:#2f6fc4;color:#fff}
+.p-plan{background-color:#2a3f44;color:#c4d6d4}
 .p-energize{background-color:#5cffd8;color:#03231f}
-.p-energize svg{vertical-align:-2px}
-.p-base{outline:2px dashed #ff5c72;outline-offset:-3px}
 .pl-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:#c4d6d4}
+.pl-legend i.pl-first{width:0;border-radius:0;margin:0 10px 0 6px;background:none}
 .pl-legend i{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:4px;margin-right:6px;vertical-align:-3px}
 .pl-note{margin:0;font-size:12px;color:#8fb3b0;max-width:none}
 .pl-warn{font-size:12.5px;color:#ffe2a8}
 .pl-warn summary{cursor:pointer;width:max-content}
 .pl-warn ul{margin:6px 0 0;padding-left:20px;color:#c4d6d4}
 .pl-warn b{color:#fff;font-weight:600}
-@media (min-width:900px){
-  .pl-t .pe{position:sticky;right:130px;z-index:1;border-left:1px solid rgba(130,236,228,.16)}
-  .pl-t .ps{position:sticky;right:0;z-index:1}
-  .pl-t thead .pe,.pl-t thead .ps{z-index:2}
-}
 @media (max-width:760px){
   .pl-kpis{gap:6px}
   .pl-kpi{flex-direction:column;gap:0;padding:5px 10px}
   .pl-kpi span{font-size:12px}
-  .pl-bar input{width:100%;font-size:16px}
-  .pl-t .pn{width:140px;min-width:140px;max-width:140px}
-  .pl-t .pn small{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
+  .pl-tools input{width:100%;font-size:16px}
+  .pl-t{--name:132px}
+  .pl-t .pn{padding:0 8px}
   .pl-t tbody td,.pl-t tbody th{height:40px}
-  .pl-t thead .pg span{left:144px}
+  .pl-bar{line-height:32px}
   .pl-box{max-height:72vh}
 }
 

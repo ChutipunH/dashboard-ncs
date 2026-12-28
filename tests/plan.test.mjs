@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBranches, buildColumns, cellOf, planRows, toDay, toIso } from '../assets/js/plan.js';
+import { buildBranches, buildColumns, barsOf, placeOf, planRows, toDay, toIso } from '../assets/js/plan.js';
 import { bodyTpl, freshUi, planOf, render } from '../assets/js/views/plan.js';
 import { parseHash, buildHash } from '../assets/js/filters.js';
 import { thaiDate } from '../assets/js/format.js';
@@ -52,7 +52,7 @@ test('acceptance: power-on day and status of branches A–E on 28 ธ.ค. 69', 
 test('acceptance: on 20 ม.ค. 70 with the same data branch B is late, not finished', () => {
   const b = at('2027-01-20').branches[1];
   assert.equal(b.status, 'late');
-  assert.equal(b.current, 3);
+  assert.equal(barsOf(b).find((x) => x.kind === 'doing').step, 3);
   assert.match(b.label, /^ช้า \d+ วัน$/);
   assert.ok(b.steps.slice(2).every((s) => s.end >= toDay('2027-01-20')));
 });
@@ -67,18 +67,20 @@ test('bad or missing rows are reported, never dropped in silence', () => {
   assert.ok(warnings.some((w) => w.name === 'สาขา A' && /อนาคต/.test(w.text)));
 });
 
-test('cells: colour from the dates, baseline marked where the plan moved', () => {
-  const today = '2026-12-28';
-  const { branches: [, b, c] } = at(today);
-  const cell = (x, d) => cellOf(x, { from: toDay(d), to: toDay(d) }, today);
-  assert.equal(cell(b, '2026-11-20').kind, 'done');
-  assert.equal(cell(b, '2026-12-28').kind, 'doing');
-  assert.equal(cell(b, '2027-01-12').kind, 'plan');
-  assert.equal(cell(b, '2027-01-18').kind, 'energize');
-  assert.equal(cell(b, '2027-01-18').baseline, false);
-  assert.equal(cell(c, '2027-01-25').baseline, true);
-  assert.equal(cell(c, '2027-02-08').kind, 'energize');
-  assert.equal(cell(b, '2027-03-01').kind, '');
+test('bars: one per step, coloured from the dates, never overlapping', () => {
+  const { branches: [a, b] } = at('2026-12-28');
+  assert.deepEqual(barsOf(a).map((x) => x.kind), ['done', 'done', 'done', 'done']);
+  assert.deepEqual(barsOf(b).map((x) => [x.step, x.kind, toIso(x.from), toIso(x.to)]), [
+    [1, 'done', '2026-11-02', '2026-11-16'], [2, 'done', '2026-11-16', '2026-12-07'],
+    [3, 'doing', '2026-12-07', '2027-01-11'], [4, 'plan', '2027-01-11', '2027-01-18'],
+  ]);
+  const same = barsOf(one({ st: PAID, inv: '2026-12-22', pay: '2026-12-24' }).b);
+  for (let i = 1; i < same.length; i++) assert.equal(same[i].from, same[i - 1].to);
+});
+
+test('a day is placed by its column, months of different length being equally wide', () => {
+  const cols = [{ from: toDay('2027-01-01'), to: toDay('2027-01-31') }, { from: toDay('2027-02-01'), to: toDay('2027-02-28') }];
+  assert.deepEqual(['2026-12-01', '2027-01-01', '2027-02-01', '2027-02-15', '2027-03-01'].map((d) => placeOf(cols, toDay(d))), [0, 0, 0.5, 0.75, 1]);
 });
 
 test('columns: weeks start on Monday, months are whole across a new year, days are 28', () => {
@@ -105,6 +107,9 @@ const job = (o = {}) => {
 };
 const one = (o, t = today) => { const p = planOf([job(o)], t); return { b: p.branches[0], w: p.warnings.map((x) => x.text) }; };
 
+// the step a branch is at
+const at1 = (b) => barsOf(b).find((x) => x.kind === 'doing').step;
+
 test('a job waiting for its invoice: standard 15-day steps, power-on on the target date', () => {
   const { rows } = planRows([job()], today);
   assert.deepEqual(rows.map((r) => r.slice(1, 6)), [
@@ -114,15 +119,15 @@ test('a job waiting for its invoice: standard 15-day steps, power-on on the targ
     [4, '2027-02-28', '2027-02-28', '', ''],
   ]);
   const { b, w } = one();
-  assert.deepEqual([b.current, b.label, toIso(b.energize), w.length], [1, 'ตามแผน', '2027-02-28', 0]);
+  assert.deepEqual([at1(b), b.label, toIso(b.energize), w.length], [1, 'ตามแผน', '2027-02-28', 0]);
 });
 
 test('a payment past its plan pushes the power-on day; paid early it stays on the target date', () => {
   const late = one({ refDate: '2026-11-20', targetDate: '2027-01-31', st: BILLED, inv: '2026-12-05' }).b;
-  assert.equal(late.current, 2);
+  assert.equal(at1(late), 2);
   assert.deepEqual([late.status, late.delay], ['late', 8]);
   const early = one({ st: PAID, inv: '2026-12-22', pay: '2026-12-24' }).b;
-  assert.deepEqual([early.current, early.label], [3, 'ตามแผน']);
+  assert.deepEqual([at1(early), early.label], [3, 'ตามแผน']);
 });
 
 test('powered branches are left out; one said to be powered without its date stays, with a warning', () => {
@@ -165,13 +170,17 @@ test('page: link, table, filters, warnings and escaping', () => {
   assert.match(out, /class="pc now" aria-current="date"/);
   const plan = planOf(rows, today);
   const body = (o) => String(bodyTpl(plan, { ...freshUi(today), ...o }, today));
-  assert.equal((body({ khet: 'กฟต.2' }).match(/<tr class="s-/g) || []).length, 1);
+  assert.equal((body({ khet: 'กฟต.2' }).match(/<th scope="row"/g) || []).length, 1);
   assert.match(body({ q: 'ไม่มีจริง' }), /ไม่พบสาขาตามเงื่อนไข/);
   for (const view of ['month', 'day']) assert.match(body({ view }), new RegExp(`class="pl-t ${view}"`));
 });
 
-test('the cell of this week shows the step the branch is at, not the next one', () => {
+test('a row shows the name, bars with step names and the power-on mark; no khet, date or status columns', () => {
   const rows = [job({ refDate: '2026-11-20', targetDate: '2027-01-31' })];
   const out = String(bodyTpl(planOf(rows, today), freshUi(today), today));
-  assert.match(out, /class="pc p-doing"[^>]*>1</);
+  assert.match(out, /class="pl-bar st1 p-doing"[^>]*><span>ออกใบแจ้งหนี้<\/span>/);
+  assert.match(out, /class="pl-bolt p-energize" role="img" aria-label="คาดว่าจ่ายไฟ [^"]*ช้า \d+ วัน · กำหนดเดิม 31 ม\.ค\. 70"/);
+  assert.match(out, /class="pl-first"/);
+  assert.match(out, /<a [^>]*>ตัวอย่าง<\/a><\/th>/);
+  assert.doesNotMatch(out, /<th[^>]*>(คาดว่าจ่ายไฟ|สถานะ)<|กฟน\.1/);
 });

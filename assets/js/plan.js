@@ -101,9 +101,7 @@ export function buildBranches(rows, { steps: names, today, nameOf = (id) => id }
     const status = energized ? 'energized' : delay > 0 ? 'late' : started ? 'ontrack' : 'notstarted';
     const diff = delay > 0 ? `ช้า ${delay} วัน` : delay < 0 ? `เร็วกว่าแผน ${-delay} วัน` : '';
     const label = energized ? `จ่ายไฟแล้ว${diff ? ` (${diff})` : ''}` : diff || (started ? 'ตามแผน' : 'ยังไม่เริ่ม');
-    // the step it stands at now
-    const current = energized ? null : steps.find((s) => s.actualEnd === null).step;
-    branches.push({ id, name, steps, work: steps.slice(0, -1), current, energize: last.end, baseline: last.planEnd, delay, status, label });
+    branches.push({ id, name, steps, work: steps.slice(0, -1), energize: last.end, baseline: last.planEnd, delay, status, label });
   }
   return { branches, warnings };
 }
@@ -118,7 +116,8 @@ export function buildColumns(view, branches, dayStart) {
   }
   const all = branches.flatMap((b) => b.steps.flatMap((s) => [s.start, s.end, s.planStart, s.planEnd]));
   if (!all.length) return cols;
-  const min = Math.min(...all), max = Math.max(...all);
+  // a little room after the last day for its power-on mark
+  const min = Math.min(...all), max = Math.max(...all) + (view === 'week' ? 6 : 8);
   if (view === 'week') {
     for (let d = monday(min); d <= max; d += 7) cols.push({ from: d, to: d + 6 });
     return cols;
@@ -128,18 +127,23 @@ export function buildColumns(view, branches, dayStart) {
   return cols;
 }
 
-// what one cell shows, worked out from the dates alone:
-// { kind: ''|done|doing|plan|energize, first, last, steps, energize, baseline }
-export function cellOf(b, c, today) {
-  const T = toDay(today);
-  const has = (n) => n >= c.from && n <= c.to;
-  const steps = b.work.filter((s) => s.start <= c.to && s.end >= c.from);
-  let kind = '';
-  if (steps.length) {
-    const active = steps.some((s) => s.actualEnd === null);
-    kind = !active || c.to < T ? 'done' : has(T) && steps.some((s) => s.actualStart !== null && s.actualEnd === null) ? 'doing' : 'plan';
-  }
-  const energize = has(b.energize);
-  if (energize) kind = 'energize';
-  return { kind, steps, first: steps[0]?.step ?? null, last: steps.at(-1)?.step ?? null, energize, baseline: b.baseline !== b.energize && has(b.baseline) };
+// where a day starts on the time axis, 0 to 1 across the columns (months keep equal widths)
+export function placeOf(cols, day) {
+  if (day <= cols[0].from) return 0;
+  const i = cols.findIndex((c) => day <= c.to);
+  if (i < 0) return 1;
+  return (i + (day - cols[i].from) / (cols[i].to - cols[i].from + 1)) / cols.length;
+}
+
+// one bar per step before power-on: { step, kind: done|doing|plan, from, to } (to = the day after it ends),
+// coloured by the dates alone. A step that starts the day the one before ended takes over from that day.
+export function barsOf(b) {
+  const bars = [];
+  b.work.forEach((s, i) => {
+    const next = b.work[i + 1];
+    const from = Math.max(s.start, bars.at(-1)?.to ?? -Infinity);
+    const to = next && next.start > from && next.start <= s.end ? next.start : s.end + 1;
+    if (to > from) bars.push({ step: s.step, kind: s.actualEnd !== null ? 'done' : s.actualStart !== null ? 'doing' : 'plan', from, to });
+  });
+  return bars;
 }
