@@ -1,18 +1,18 @@
-// แผนงาน: the steps of every branch not yet powered on a time axis (month, week or day) up to its expected
-// power-on day, against the first one planned. The schedule itself is in ../plan.js; this file only draws it.
+// แผนงาน: the steps of every branch not yet powered on a time axis (month, week or day) up to today,
+// with its target power-on day and the first one it had. The dates come from ../plan.js; this file only draws them.
 import { html, raw } from '../html.js';
 import { thaiDate } from '../format.js';
 import { applyFilters, buildHash } from '../filters.js';
 import { KHETS, NO_KHET, isCancelled, isPowered } from '../rules.js';
 import { thaiMonth } from '../growth.js';
-import { PLAN_STEPS, STANDARD_DAYS, planRows, buildBranches, buildColumns, placeOf, barsOf, toDay, toIso, monday } from '../plan.js';
+import { PLAN_STEPS, buildBranches, buildColumns, placeOf, toDay, toIso, monday } from '../plan.js';
 
 const VIEWS = [['month', 'เดือน'], ['week', 'สัปดาห์'], ['day', 'วัน']];
-const STATUSES = [['', 'ทุกสถานะ'], ['late', 'ช้ากว่าแผน'], ['ontrack', 'ตามแผน']];
-const SORTS = [['energize', 'วันจ่ายไฟใกล้สุดก่อน'], ['delay', 'ช้าที่สุดก่อน'], ['name', 'ชื่อสาขา']];
+const STATUSES = [['', 'ทุกสถานะ'], ['late', 'ช้ากว่าเดิม'], ['ontrack', 'ไม่ช้า']];
+const SORTS = [['target', 'กำหนดใกล้สุดก่อน'], ['delay', 'ช้าที่สุดก่อน'], ['name', 'ชื่อสาขา']];
 const SORTERS = {
-  energize: (a, b) => a.energize - b.energize,
-  delay: (a, b) => b.delay - a.delay || a.energize - b.energize,
+  target: (a, b) => a.target - b.target,
+  delay: (a, b) => b.delay - a.delay || a.target - b.target,
   name: () => 0,
 };
 const byName = (a, b) => a.name.localeCompare(b.name, 'th');
@@ -25,30 +25,27 @@ const BOLT = raw('<svg width="13" height="13" viewBox="0 0 24 24" fill="currentC
 export function planOf(rows, today) {
   // a job said to be powered but without the date stays, with a warning
   const jobs = rows.filter((r) => !isCancelled(r) && !(isPowered(r) && r.actualCompletionDate));
-  const byId = new Map(jobs.map((r) => [r.id, r]));
-  const p = planRows(jobs, today);
-  const b = buildBranches(p.rows, { steps: PLAN_STEPS, today, nameOf: (id) => byId.get(id).branchName });
-  return { branches: b.branches.map((x) => ({ ...x, job: byId.get(x.id) })), warnings: [...p.warnings, ...b.warnings], cancelled: rows.filter(isCancelled).length };
+  return { ...buildBranches(jobs, today), cancelled: rows.filter(isCancelled).length };
 }
 
-export const freshUi = (today) => ({ view: 'week', dayStart: monday(toDay(today)) - 14, q: '', khet: '', status: '', sort: 'energize' });
+export const freshUi = (today) => ({ view: 'week', dayStart: monday(toDay(today)) - 14, q: '', khet: '', status: '', sort: 'target' });
 
 const pct = (n) => `${+(n * 100).toFixed(3)}%`;
 function stripTpl(b, cols, today) {
   const T = toDay(today), start = cols[0].from, end = cols.at(-1).to + 1;
   const inView = (d) => d >= start && d < end;
   const at = (d) => placeOf(cols, d);
-  const bars = barsOf(b).filter((x) => x.to > start && x.from < end).map((x) => {
-    const s = b.steps[x.step - 1], name = PLAN_STEPS[x.step - 1], left = at(x.from);
-    return html`<div class="pl-bar st${x.step} p-${x.kind}" style="left:${pct(left)};width:${pct(at(x.to) - left)}" title="${x.step}. ${name} ${day(s.start)} – ${day(s.end)}"><span>${name}</span><b aria-hidden="true">${x.step}</b></div>`;
+  const bars = b.bars.filter((x) => x.to > start && x.from < end).map((x) => {
+    const name = PLAN_STEPS[x.step - 1], left = at(x.from);
+    return html`<div class="pl-bar st${x.step} p-${x.kind}" style="left:${pct(left)};width:${pct(at(x.to) - left)}" title="${x.step}. ${name} ${day(x.from)} – ${x.kind === 'done' ? day(x.to) : 'วันนี้'}"><span>${name}</span><b aria-hidden="true">${x.step}</b></div>`;
   });
-  const tip = `คาดว่าจ่ายไฟ ${day(b.energize)} · ${b.label}${b.baseline !== b.energize ? ` · กำหนดเดิม ${day(b.baseline)}` : ''}`;
-  return html`<td class="pl-strip" colspan="${cols.length}">${inView(T) ? html`<i class="pl-now" style="left:${pct(at(T))}"></i>` : ''}${bars}${inView(b.energize) ? html`<div class="pl-bolt p-energize" role="img" aria-label="${tip}" title="${tip}" style="left:${pct(at(b.energize))};width:${pct(cols[0].from === cols[0].to ? 1 / cols.length : 0)}">${BOLT}</div>` : ''}${b.baseline !== b.energize && inView(b.baseline) ? html`<i class="pl-first" title="กำหนดจ่ายไฟเดิม ${day(b.baseline)}" style="left:${pct(at(b.baseline))}"></i>` : ''}</td>`;
+  const tip = `กำหนดจ่ายไฟ ${day(b.target)} · ${b.label}${b.first !== b.target ? ` · กำหนดเดิม ${day(b.first)}` : ''}`;
+  return html`<td class="pl-strip" colspan="${cols.length}">${inView(T) ? html`<i class="pl-now" style="left:${pct(at(T))}"></i>` : ''}${bars}${inView(b.target) ? html`<div class="pl-bolt p-target" role="img" aria-label="${tip}" title="${tip}" style="left:${pct(at(b.target))};width:${pct(cols[0].from === cols[0].to ? 1 / cols.length : 0)}">${BOLT}</div>` : ''}${b.first !== b.target && inView(b.first) ? html`<i class="pl-first" title="กำหนดจ่ายไฟเดิม ${day(b.first)}" style="left:${pct(at(b.first))}"></i>` : ''}</td>`;
 }
 
 export function tableTpl(list, ui, today) {
   const T = toDay(today);
-  const cols = buildColumns(ui.view, list, ui.dayStart);
+  const cols = buildColumns(ui.view, list, ui.dayStart, today);
   const now = (c) => c.from <= T && T <= c.to;
   const th = (c) => html`<th scope="col" class="pc${now(c) ? ' now' : ''}"${now(c) ? raw(' aria-current="date"') : ''} title="${now(c) ? `วันนี้ ${day(T)}` : ''}">${ui.view === 'month' ? monthOf(c.from) : dayOfMonth(c.from)}</th>`;
   const groups = [];
@@ -77,8 +74,8 @@ export function bodyTpl(plan, ui, today) {
   const kpi = (label, v, cls = '') => html`<div class="pl-kpi ${cls}"><span>${label}</span><b>${v}</b></div>`;
   return html`<div class="pl-kpis">
     ${kpi('ยังไม่จ่ายไฟ', inKhet.length)}
-    ${kpi('คาดว่าช้ากว่าแผน', n((b) => b.status === 'late'), 'late')}
-    ${kpi('จ่ายไฟใน 30 วัน', n((b) => b.energize <= T + 30))}
+    ${kpi('ช้ากว่ากำหนดเดิม', n((b) => b.status === 'late'), 'late')}
+    ${kpi('กำหนดใน 30 วัน', n((b) => b.target >= T && b.target <= T + 30))}
   </div>
   ${list.length ? html`<div class="pl-box" tabindex="0" role="region" aria-label="ตารางแผนงาน เลื่อนได้">${tableTpl(list, ui, today)}</div>` : html`<div class="tk-empty">ไม่พบสาขาตามเงื่อนไข</div>`}`;
 }
@@ -106,8 +103,8 @@ export function render(state) {
     ${select('khet', 'กรองตามเขต', khets, ui.khet)}${select('status', 'กรองตามสถานะ', STATUSES, ui.status)}${select('sort', 'เรียงลำดับ', SORTS, ui.sort)}
   </div>
   <div id="pl-body">${bodyTpl(plan, ui, state.today)}</div>
-  <div class="pl-legend"><span><i class="p-done"></i>ดำเนินการแล้ว</span><span><i class="p-doing"></i>กำลังทำ</span><span><i class="p-plan"></i>ยังไม่ถึง</span><span><i class="p-energize">${BOLT}</i>คาดว่าจ่ายไฟ</span><span><i class="pl-first"></i>กำหนดจ่ายไฟเดิม</span><span>แถบสั้นใช้เลขแทนชื่อ: ${PLAN_STEPS.slice(0, -1).map((s, i) => `${i + 1} ${s}`).join(' · ')}</span></div>
-  <p class="pl-note">"ช้า" คือวันที่คาดว่าจ่ายไฟเทียบกับกำหนดจ่ายไฟเดิม (Target Date แรกที่ระบบได้รับ ตั้งแต่ 19 ธ.ค. 69) · ออกใบแจ้งหนี้และชำระเงินใช้แผนมาตรฐานขั้นละ ${STANDARD_DAYS} วัน นับจากวันที่ได้รับหนังสือ · เริ่มก่อสร้างเมื่อชำระครบ · นับวันปฏิทิน · ไม่รวมงานยกเลิก${plan.cancelled ? ` (${plan.cancelled} งาน)` : ''}</p>
+  <div class="pl-legend"><span><i class="p-done"></i>ดำเนินการแล้ว</span><span><i class="p-doing"></i>กำลังทำ</span><span><i class="p-target">${BOLT}</i>กำหนดจ่ายไฟ</span><span><i class="pl-first"></i>กำหนดจ่ายไฟเดิม</span><span>แถบสั้นใช้เลขแทนชื่อ: ${PLAN_STEPS.map((s, i) => `${i + 1} ${s}`).join(' · ')}</span></div>
+  <p class="pl-note">ใช้เฉพาะวันที่ใน Excel ไม่มีการคาดการณ์ แถบจึงจบที่วันนี้ · กำหนดจ่ายไฟคือ Target Date · กำหนดเดิมคือ Target Date แรกที่ระบบได้รับ (ตั้งแต่ 19 ธ.ค. 69) · เริ่มนับก่อสร้างเมื่อชำระครบ · ไม่รวมงานยกเลิก${plan.cancelled ? ` (${plan.cancelled} งาน)` : ''}</p>
   ${warnTpl(plan.warnings)}
 </div>`;
 }

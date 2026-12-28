@@ -834,8 +834,7 @@ a.tk-card.on span{color:#e9fffc;font-weight:600}
 .pl-first{top:0;bottom:0;margin-left:-1px;border-left:2px dashed #ff5c72}
 .p-done{background-color:#1d5a55;color:#c9f7f0}
 .p-doing{background-color:#2f6fc4;color:#fff}
-.p-plan{background-color:#2a3f44;color:#c4d6d4}
-.p-energize{background-color:#5cffd8;color:#03231f}
+.p-target{background-color:#5cffd8;color:#03231f}
 .pl-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:#c4d6d4}
 .pl-legend i.pl-first{width:0;border-radius:0;margin:0 10px 0 6px;background:none}
 .pl-legend i{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:4px;margin-right:6px;vertical-align:-3px}
