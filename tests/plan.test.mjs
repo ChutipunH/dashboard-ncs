@@ -125,16 +125,20 @@ test('a payment past its plan pushes the power-on day; paid early it stays on th
   assert.deepEqual([early.current, early.label], [3, 'ตามแผน']);
 });
 
-test('powered jobs: finished by the actual date only, and powered before paid is reported', () => {
+test('powered branches are left out; one said to be powered without its date stays, with a warning', () => {
   const done = { st: PAID, inv: '2026-10-05', pay: '2026-10-20', refDate: '2026-10-01', targetDate: '2026-12-10', powerOn: 'จ่ายไฟแล้ว' };
-  assert.equal(one({ ...done, actualCompletionDate: '2026-12-10' }).b.label, 'จ่ายไฟแล้ว');
-  assert.equal(one({ ...done, actualCompletionDate: '2026-12-12' }).b.label, 'จ่ายไฟแล้ว (ช้า 2 วัน)');
+  assert.deepEqual(one({ ...done, actualCompletionDate: '2026-12-10' }), { b: undefined, w: [] });
   const none = one(done);
-  assert.notEqual(none.b.status, 'energized');
+  assert.equal(none.b.status, 'late');
   assert.ok(none.w.some((t) => /ไม่มีวันที่จ่ายไฟจริง/.test(t)));
-  const early = one({ ...done, actualCompletionDate: '2026-10-15' });
-  assert.equal(early.b.status, 'energized');
-  assert.deepEqual(early.w, ['จ่ายไฟก่อนชำระครบ จึงไม่รู้วันเริ่มก่อสร้าง']);
+});
+
+test('a target date moved in Excel is measured against the first one', () => {
+  const paid = { refDate: '2026-11-20', st: PAID, inv: '2026-12-01', pay: '2026-12-15' };
+  const later = one({ ...paid, firstTargetDate: '2027-01-31', targetDate: '2027-02-11' }).b;
+  assert.deepEqual([toIso(later.energize), toIso(later.baseline), later.label], ['2027-02-11', '2027-01-31', 'ช้า 11 วัน']);
+  const sooner = one({ ...paid, firstTargetDate: '2027-01-31', targetDate: '2027-01-26' }).b;
+  assert.deepEqual([toIso(sooner.energize), sooner.label], ['2027-01-26', 'เร็วกว่าแผน 5 วัน']);
 });
 
 test('jobs that cannot be planned are listed as warnings; cancelled ones are only counted', () => {

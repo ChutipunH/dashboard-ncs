@@ -20,7 +20,8 @@ export const PLAN_STEPS = ['ออกใบแจ้งหนี้', 'ชำร
 // 15 days after which ติดตามงาน says ควรเร่ง)
 export const STANDARD_DAYS = 15;
 
-// jobs -> one row per job and step: [id, step, planStart, planEnd, actualStart, actualEnd, forecastEnd]
+// jobs not yet powered -> one row per job and step:
+// [id, step, planStart, planEnd, actualStart, actualEnd, forecastEnd]
 export function planRows(jobs, today) {
   const rows = [], warnings = [];
   for (const job of jobs) {
@@ -29,29 +30,30 @@ export function planRows(jobs, today) {
     if (ref === null || target === null) { warn(`ไม่มี${ref === null ? 'วันที่ได้รับหนังสือ' : 'กำหนดจ่ายไฟ'} จึงไม่แสดงในตาราง`); continue; }
     const stage = jobStage(job, today).step;
     if (stage === 'unknown') { warn('ไม่ทราบสถานะการชำระเงิน จึงไม่แสดงในตาราง'); continue; }
+    if (isPowered(job)) warn('จ่ายไฟแล้วแต่ไม่มีวันที่จ่ายไฟจริง จึงนับว่ายังไม่เสร็จ');
+    // the steps are planned towards the first target date, or towards today's one if it was brought forward
+    const first = toDay(job.firstTargetDate) ?? target;
+    const goal = Math.min(first, target);
     // a target too close for the standard plan shares the days out instead
-    const d = Math.min(STANDARD_DAYS, Math.floor((target - ref - 2) / 2));
+    const d = Math.min(STANDARD_DAYS, Math.floor((goal - ref - 2) / 2));
     if (d < 1) { warn('กำหนดจ่ายไฟอยู่ก่อนหรือชิดวันที่ได้รับหนังสือเกินไป จึงไม่แสดงในตาราง'); continue; }
     if (d < STANDARD_DAYS) warn(`กำหนดจ่ายไฟกระชั้น แผนออกใบแจ้งหนี้และชำระเงินจึงเหลือขั้นละ ${d} วัน`);
 
     const items = itemsOf(job).filter((it) => it.key !== 'extra');
     const last = (k) => items.map((it) => it[k]).filter((v) => toDay(v) !== null).sort().at(-1) ?? '';
+    const isPaid = stage === 'power' || stage === 'powered';
     const billed = stage !== 'invoice' ? last('inv') : '';
-    const paid = stage === 'power' || stage === 'powered' ? last('pay') : '';
+    const paid = isPaid ? last('pay') : '';
     if (stage !== 'invoice' && !billed) warn('ออกใบแจ้งหนี้แล้วแต่ไม่มีวันที่ จึงนับว่ายังไม่เสร็จ');
-    if ((stage === 'power' || stage === 'powered') && !paid) warn('ชำระครบแล้วแต่ไม่มีวันที่ชำระ จึงนับว่ายังไม่เสร็จ');
-    const on = isPowered(job) ? job.actualCompletionDate ?? '' : '';
-    if (isPowered(job) && !on) warn('จ่ายไฟแล้วแต่ไม่มีวันที่จ่ายไฟจริง จึงนับว่ายังไม่เสร็จ');
-    // Excel has no construction start: it counts from the day everything was paid
-    const early = on && (!paid || paid > on);
-    if (early) warn('จ่ายไฟก่อนชำระครบ จึงไม่รู้วันเริ่มก่อสร้าง');
+    if (isPaid && !paid) warn('ชำระครบแล้วแต่ไม่มีวันที่ชำระ จึงนับว่ายังไม่เสร็จ');
 
     const iso = (n) => toIso(ref + n);
     rows.push(
       [job.id, 1, iso(0), iso(d), job.refDate, billed, ''],
       [job.id, 2, iso(d + 1), iso(2 * d), billed, paid, ''],
-      [job.id, 3, iso(2 * d + 1), toIso(target - 1), early ? on : paid, on, ''],
-      [job.id, 4, job.targetDate, job.targetDate, on, on, ''],
+      // construction waits for full payment (owner, 2026-12-28); Excel has no start date of its own
+      [job.id, 3, iso(2 * d + 1), toIso(goal - 1), paid, '', ''],
+      [job.id, 4, toIso(first), toIso(first), '', '', first === target ? '' : job.targetDate],
     );
   }
   return { rows, warnings };
@@ -85,7 +87,8 @@ export function buildBranches(rows, { steps: names, today, nameOf = (id) => id }
         s.start = s.actualStart ?? s.actualEnd;
         s.end = s.actualEnd;
       } else {
-        s.start = s.actualStart ?? Math.max(s.planStart, prevEnd + 1, T);
+        // not before its planned start, unless a new date was given for it
+        s.start = s.actualStart ?? Math.max(s.forecastEnd === null ? s.planStart : -Infinity, prevEnd + 1, T);
         s.end = Math.max(s.forecastEnd ?? s.start + (s.planEnd - s.planStart), s.start, T);
       }
       prevEnd = Math.max(prevEnd, s.end);

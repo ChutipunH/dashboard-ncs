@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validate } from './validate-data.mjs';
+import { hasRef } from '../assets/js/rules.js';
 
 const KEYS = ['schema_version', 'batch', 'part', 'parts', 'rows'];
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
@@ -39,6 +40,17 @@ export function assemble(parts, batch) {
     rows.push(...p.rows);
   }
   return { schema_version: 1, generated_at: batch, rows };
+}
+
+// Excel overwrites Target Date when a job slips, so the first one seen since the job had its reference
+// letter is carried from one data.json to the next as target_first (the original plan on แผนงาน).
+export function keepFirstTargets(rows, prevRows = []) {
+  const prev = new Map(prevRows.filter((r) => r?.branch_code).map((r) => [r.branch_code, r]));
+  return rows.map(({ target_first: _, ...row }) => {
+    const old = prev.get(row.branch_code);
+    const first = old?.target_first || (old && hasRef(old) && old.target_date) || (hasRef(row) && row.target_date);
+    return first ? { ...row, target_first: first } : row;
+  });
 }
 
 const STATIC_MSGS = new Set([
@@ -95,12 +107,14 @@ function store([eventPath, inboxDir]) {
 function assembleCmd([inboxDir, batch, dataOut]) {
   if (!inboxDir || !batch || !dataOut) { console.error('usage: node scripts/ingest.mjs assemble <inboxDir> <batch> <dataJsonOut>'); return 1; }
   if (!ISO_UTC.test(batch) || Number.isNaN(Date.parse(batch))) { console.error('batch must be an ISO 8601 UTC timestamp'); return 1; }
+  let cur = null;
   try {
-    const cur = JSON.parse(readFileSync(dataOut, 'utf8'));
+    cur = JSON.parse(readFileSync(dataOut, 'utf8'));
     if (typeof cur.generated_at === 'string' && later(cur.generated_at, batch)) { console.log('stale'); return 0; }
   } catch { /* no current data */ }
   const doc = assemble(readParts(inboxDir), batch);
   if (!doc) { console.log('waiting'); return 0; }
+  doc.rows = keepFirstTargets(doc.rows, Array.isArray(cur?.rows) ? cur.rows : []);
   const docErrs = validate(doc, loadAllow());
   if (docErrs.length) { console.error(docErrs.map(redact).join('\n')); return 1; }
   mkdirSync(dirname(dataOut), { recursive: true });

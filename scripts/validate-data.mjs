@@ -12,7 +12,7 @@ const PHONE = /(^|\D)0\d{8,9}(\D|$)/;
 // Format turned a date-formatted money column into dates, and when a letter-number column was mapped
 // to ref_date.
 const MONEY_KEYS = ['y1', 'y2', 'y3', 'extra', 'total'];
-const DATE_KEYS = ['ref_date', 'start_date', 'target_date', 'actual_completion_date',
+const DATE_KEYS = ['ref_date', 'start_date', 'target_date', 'target_first', 'actual_completion_date',
   'inv_y1', 'inv_y2', 'inv_y3', 'inv_extra', 'pay_y1', 'pay_y2', 'pay_y3', 'pay_extra'];
 const YEARS = [2015, 2040];
 // a number, or a numeric string (commas, spaces and ฿ allowed); empty or "-" (Excel's zero) means none

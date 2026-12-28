@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validate } from '../scripts/validate-data.mjs';
-import { validatePart, assemble } from '../scripts/ingest.mjs';
+import { validatePart, assemble, keepFirstTargets } from '../scripts/ingest.mjs';
 
 const allow = JSON.parse(readFileSync(new URL('../scripts/allowlist.json', import.meta.url), 'utf8'));
 const rows = JSON.parse(readFileSync(new URL('./fixtures/rows.json', import.meta.url), 'utf8'));
@@ -165,4 +165,28 @@ test('a date field must read as a date in 2015–2040; serials, ISO and Thai dd/
   const letter = validatePart(mk({ rows: [{ ...ok, ref_date: 'กขท.(ขธ)123/2569' }] }), allow);
   assert.ok(letter.some((e) => /"ref_date" is not a date/.test(e)), letter.join('|'));
   assert.ok(validatePart(mk({ rows: [{ ...ok, target_date: '1990-01-01' }] }), allow).some((e) => /"target_date" is not a date/.test(e)));
+});
+
+test('the first target date is kept when Excel overwrites it, from the day the job has its letter', () => {
+  const r = (o) => ({ branch_code: 'T1', ref: 'L1', target_date: '46100', ...o });
+  const a = keepFirstTargets([r()]);
+  assert.equal(a[0].target_first, '46100');
+  const b = keepFirstTargets([r({ target_date: '46130' })], a);
+  assert.deepEqual([b[0].target_date, b[0].target_first], ['46130', '46100']);
+  assert.equal(keepFirstTargets([r({ target_date: '46150' })], b)[0].target_first, '46100');
+  assert.equal(keepFirstTargets([r({ target_date: '46130' })], [r()])[0].target_first, '46100', 'data saved before this existed');
+  assert.equal(keepFirstTargets([r()], [r({ ref: 'รอหนังสือ', target_date: '46000' })])[0].target_first, '46100', 'a date set before the letter does not count');
+  assert.ok(!('target_first' in keepFirstTargets([r({ target_date: '' })])[0]));
+  assert.ok(!('target_first' in keepFirstTargets([r({ ref: 'รอหนังสือ', target_first: '1' })])[0]), 'never taken from the payload');
+});
+
+test('assemble command carries the first target date from the data.json it replaces', () => {
+  const dir = tmp(); const inbox = join(dir, 'inbox'); const out = join(dir, 'data.json');
+  const row = { branch_code: 'T1', branch_name: 'x', ref: 'L1', target_date: '46130' };
+  writeFileSync(out, JSON.stringify({ schema_version: 1, generated_at: '2026-12-18T03:00:00Z', rows: [{ ...row, target_date: '46100' }] }));
+  run('store', ev(dir, mk({ rows: [row] })), inbox);
+  assert.equal(run('assemble', inbox, B, out).stdout.trim(), 'complete');
+  const doc = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(doc.rows[0].target_first, '46100');
+  assert.deepEqual(validate(doc, allow), []);
 });

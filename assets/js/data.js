@@ -94,6 +94,7 @@ export function normalizeRows(raw) {
       branchName: str(r.branch_name),
       startDate: parseDate(r.start_date),
       targetDate: parseDate(r.target_date),
+      firstTargetDate: parseDate(r.target_first) ?? parseDate(r.target_date), // the original plan; Excel overwrites target_date
       actualCompletionDate: parseDate(r.actual_completion_date),
       responsiblePea: text(r.responsible_pea),
       khet: text(r.khet),
